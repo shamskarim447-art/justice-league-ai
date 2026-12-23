@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131d"><meta name="description" content="Your private multi-role Justice League story universe.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+<title>Justice League · Private Universe</title>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div><div class="eyebrow">PRIVATE STORY UNIVERSE</div><h1>JUSTICE LEAGUE</h1><div class="sub">One world. Many voices. Your story.</div></div>
+    <button class="iconbtn" id="exportBtn" title="Export backup">⇩</button>
+  </header>
+  <nav class="tabs">
+    <button class="tab active" data-tab="chat">Chat</button><button class="tab" data-tab="memory">Memory <span id="memoryCount">0</span></button><button class="tab" data-tab="cast">Characters</button><button class="tab" data-tab="settings">Settings</button>
+  </nav>
+  <main>
+    <section id="chat" class="panel active">
+      <div class="notice" id="setupNotice">Connect an AI model in <b>Settings</b> to start roleplaying. Your story and memories are saved on this device.</div>
+      <div class="chathead"><div><b>Justice League · Multi-role</b><small id="status">AI not connected</small></div><button class="smallbtn" id="clearChat">New scene</button></div>
+      <div id="messages" class="messages"><div class="welcome"><div class="orb">JL</div><h2>Your universe awaits.</h2><p>The League already exists. The world continues even when Batwoman is absent. Write your first message whenever you're ready.</p></div></div>
+      <div id="pendingBox" class="pending hidden"></div>
+      <form id="chatForm" class="composer"><textarea id="userInput" rows="1" placeholder="Write as Batwoman…" autocomplete="off"></textarea><button id="sendBtn" type="submit">➤</button></form>
+      <div class="footnote">You control Batwoman. The AI controls everyone else.</div>
+    </section>
+    <section id="memory" class="panel">
+      <div class="sectionhead"><div><div class="eyebrow">CONTINUITY CONTROL</div><h2>Story memory</h2><p>Edit what the universe remembers.</p></div><button class="primary" id="addMemory">＋ Add</button></div>
+      <div class="memorytools"><input id="memorySearch" placeholder="Search memories…"><select id="memoryFilter"><option value="all">All categories</option><option>Canon</option><option>Timeline</option><option>Relationships</option><option>Secrets</option><option>Mysteries</option><option>Character development</option></select></div>
+      <div id="memoryList" class="memorylist"></div>
+      <div class="hint">Important new details can be suggested automatically after a reply. Approve, edit, or reject each suggestion.</div>
+    </section>
+    <section id="cast" class="panel">
+      <div class="sectionhead"><div><div class="eyebrow">THE PEOPLE IN YOUR WORLD</div><h2>Character archive</h2><p>Names and biographies are editable starter canon.</p></div><button class="primary" id="addCharacter">＋ Add</button></div>
+      <div id="characterList" class="characterlist"></div>
+    </section>
+    <section id="settings" class="panel">
+      <div class="sectionhead"><div><div class="eyebrow">PRIVATE CONFIGURATION</div><h2>AI connection</h2><p>Connect an OpenAI-compatible chat API.</p></div></div>
+      <div class="card">
+        <label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
+        <label>API key<input id="apiKey" type="password" placeholder="Paste your API key"></label>
+        <label>Model name<input id="model" placeholder="Enter the model name from your provider"></label>
+        <div class="row"><button class="primary" id="saveSettings">Save connection</button><button class="secondary" id="testConnection">Test</button></div>
+        <p class="hint">Your key is stored in this browser on this device. Messages are sent to the AI provider you choose. This is not included with a ChatGPT subscription; API usage may cost money. Do not use a key on a shared device.</p>
+      </div>
+      <div class="card">
+        <h3>Memory behavior</h3>
+        <label class="check"><input type="checkbox" id="autoMemory" checked> Suggest new memories after replies</label>
+        <label class="check"><input type="checkbox" id="includeMemory" checked> Include saved memories in roleplay context</label>
+        <label>Maximum recent messages in context<select id="historyLimit"><option>12</option><option selected>24</option><option>40</option><option>60</option></select></label>
+      </div>
+      <div class="card">
+        <h3>Privacy & backups</h3>
+        <p class="hint">Chats, characters, and memories are stored locally in this browser. Export a backup regularly. Clearing browser data can erase your story.</p>
+        <div class="row"><button class="secondary" id="importBtn">Import backup</button><button class="danger" id="resetBtn">Erase all app data</button></div>
+        <input id="importFile" type="file" accept="application/json" hidden>
+      </div>
+      <div class="card">
+        <h3>About this build</h3><p class="hint">This is an installable web app designed for Android. It can be added to your home screen from Chrome after being hosted over HTTPS. The app shell works offline; AI replies require an internet connection and configured API.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="modal" class="modal hidden"><div class="modalbox"><div class="modalhead"><h3 id="modalTitle">Edit</h3><button id="modalClose" class="iconbtn">×</button></div><div id="modalBody"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body></html>
