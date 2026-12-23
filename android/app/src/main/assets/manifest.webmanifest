@@ -1,0 +1,9 @@
+{
+  "name": "Justice League Private Universe",
+  "short_name": "Justice League",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0e16",
+  "theme_color": "#10131d",
+  "description": "Private multi-role AI story universe"
+}
