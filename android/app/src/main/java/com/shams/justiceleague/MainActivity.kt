@@ -10,6 +10,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
@@ -68,13 +69,13 @@ class MainActivity : Activity() {
                     if (!hasModel()) throw IllegalStateException("Install the Gemma model first in Settings.")
                     if (engine == null) {
                         sendStatus("Loading local AI…")
-                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, cacheDir = cacheDir.absolutePath))
+                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048, cacheDir = cacheDir.absolutePath))
                         candidate.initialize()
                         engine = candidate
                     }
                     val root = JSONObject(payload)
                     val messages = root.optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
-                    val maxOutputTokens = root.optInt("max_tokens", 800).coerceIn(64, 1200)
+                    val maxOutputTokens = root.optInt("max_tokens", 256).coerceIn(32, 512)
                     val prompt = buildString {
                         append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\n\n")
                         for (i in 0 until messages.length()) {
