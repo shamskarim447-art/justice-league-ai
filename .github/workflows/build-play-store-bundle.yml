@@ -2,10 +2,6 @@ name: Build Justice League Play Store Bundle
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'android/**'
-      - '.github/workflows/build-play-store-bundle.yml'
 
 permissions:
   contents: read
