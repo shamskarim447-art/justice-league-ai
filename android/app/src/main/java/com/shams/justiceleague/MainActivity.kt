@@ -72,7 +72,9 @@ class MainActivity : Activity() {
                         candidate.initialize()
                         engine = candidate
                     }
-                    val messages = JSONObject(payload).optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
+                    val root = JSONObject(payload)
+                    val messages = root.optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
+                    val maxOutputTokens = root.optInt("max_tokens", 800).coerceIn(64, 1200)
                     val prompt = buildString {
                         append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\n\n")
                         for (i in 0 until messages.length()) {
@@ -83,7 +85,7 @@ class MainActivity : Activity() {
                         append("ASSISTANT:")
                     }
                     sendStatus("Thinking offline…")
-                    val reply = engine!!.createConversation().use { it.sendMessage(Message.of(prompt)).toString() }
+                    val reply = engine!!.createConversation().use { it.sendMessage(Message.of(prompt), maxOutputToken = maxOutputTokens).toString() }
                     sendResult(true, reply)
                     sendStatus("Local AI ready · Offline")
                 } catch (t: Throwable) {
