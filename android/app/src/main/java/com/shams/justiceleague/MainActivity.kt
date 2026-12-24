@@ -105,7 +105,7 @@ class MainActivity : Activity() {
                         requireNotNull(input) { "Could not open the selected model file." }
                         modelFile.outputStream().use { output -> input.copyTo(output) }
                     }
-                    if (!hasModel()) throw IllegalArgumentException("That file is too small to be the Gemma 3 1B model.")
+                    if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalArgumentException("That file is too small to be the Gemma 3 1B model.")
                     engine?.close(); engine = null
                     js("window.onNativeAIImportResult && window.onNativeAIImportResult(true, 'Gemma model installed.')")
                 } catch (t: Throwable) {
