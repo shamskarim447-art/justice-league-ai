@@ -1,0 +1,127 @@
+package com.shams.justiceleague
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private lateinit var webView: WebView
+    private lateinit var assetLoader: WebViewAssetLoader
+    private val worker = Executors.newSingleThreadExecutor()
+    private var engine: Engine? = null
+    private val modelFile get() = File(filesDir, "gemma3-1b-it-int4.litertlm")
+    private val modelUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        webView = WebView(this)
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.allowFileAccess = false
+        webView.settings.allowContentAccess = false
+        webView.settings.allowFileAccessFromFileURLs = false
+        webView.settings.allowUniversalAccessFromFileURLs = false
+        webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) webView.settings.safeBrowsingEnabled = true
+        webView.addJavascriptInterface(LocalAI(), "LocalAI")
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = assetLoader.shouldInterceptRequest(request.url)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                return !"appassets.androidplatform.net".equals(uri.host) || !"https".equals(uri.scheme, ignoreCase = true)
+            }
+        }
+        webView.webChromeClient = WebChromeClient()
+        setContentView(webView)
+        webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+    private fun js(script: String) = runOnUiThread { webView.evaluateJavascript(script, null) }
+    private fun sendResult(ok: Boolean, value: String) = js("window.onNativeAIResult && window.onNativeAIResult(${ok}, ${JSONObject.quote(value)})")
+    private fun sendStatus(value: String) = js("window.onNativeAIStatus && window.onNativeAIStatus(${JSONObject.quote(value)})")
+
+    inner class LocalAI {
+        @JavascriptInterface fun hasModel(): Boolean = modelFile.exists() && modelFile.length() > 100_000_000L
+        @JavascriptInterface fun chooseModel() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
+                startActivityForResult(intent, 4317)
+            }
+        }
+        @JavascriptInterface fun openModelPage() = runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(modelUrl))) }
+        @JavascriptInterface fun generate(payload: String) {
+            worker.execute {
+                try {
+                    if (!hasModel()) throw IllegalStateException("Install the Gemma model first in Settings.")
+                    if (engine == null) {
+                        sendStatus("Loading local AI…")
+                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), cacheDir = cacheDir.absolutePath))
+                        candidate.initialize()
+                        engine = candidate
+                    }
+                    val messages = JSONObject(payload).optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
+                    val prompt = buildString {
+                        append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\n\n")
+                        for (i in 0 until messages.length()) {
+                            val item = messages.getJSONObject(i)
+                            append(item.optString("role", "user").uppercase()).append(":\n")
+                            append(item.optString("content")).append("\n\n")
+                        }
+                        append("ASSISTANT:")
+                    }
+                    sendStatus("Thinking offline…")
+                    val reply = engine!!.createConversation().use { it.sendMessage(Message.of(prompt)).toString() }
+                    sendResult(true, reply)
+                    sendStatus("Local AI ready · Offline")
+                } catch (t: Throwable) {
+                    sendResult(false, t.message ?: "Local AI failed.")
+                    sendStatus(if (hasModel()) "Local AI not loaded" else "Model not installed")
+                }
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4317 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            worker.execute {
+                try {
+                    contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input) { "Could not open the selected model file." }
+                        modelFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (!hasModel()) throw IllegalArgumentException("That file is too small to be the Gemma 3 1B model.")
+                    engine?.close(); engine = null
+                    js("window.onNativeAIImportResult && window.onNativeAIImportResult(true, 'Gemma model installed.')")
+                } catch (t: Throwable) {
+                    modelFile.delete()
+                    js("window.onNativeAIImportResult && window.onNativeAIImportResult(false, ${JSONObject.quote(t.message ?: "Import failed")})")
+                }
+            }
+        }
+    }
+    override fun onDestroy() {
+        worker.execute { try { engine?.close() } catch (_: Throwable) { } }
+        worker.shutdown()
+        webView.destroy()
+        super.onDestroy()
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed() }
+}
