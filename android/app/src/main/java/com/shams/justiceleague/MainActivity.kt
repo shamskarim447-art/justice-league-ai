@@ -10,7 +10,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
-import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
@@ -69,7 +68,7 @@ class MainActivity : Activity() {
                     if (!hasModel()) throw IllegalStateException("Install the Gemma model first in Settings.")
                     if (engine == null) {
                         sendStatus("Loading local AI…")
-                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), cacheDir = cacheDir.absolutePath))
+                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, cacheDir = cacheDir.absolutePath))
                         candidate.initialize()
                         engine = candidate
                     }
