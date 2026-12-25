@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var assetLoader: WebViewAssetLoader
     private val worker = Executors.newSingleThreadExecutor()
     private var engine: Engine? = null
+    @Volatile private var engineInitializing = false
     private val modelFile get() = File(filesDir, "gemma3-1b-it-int4.litertlm")
     private val modelUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT"
     private var pendingBackupJson: String? = null
@@ -68,10 +69,18 @@ class MainActivity : Activity() {
         }
     }
     private fun initializeEngineAsync() {
+        synchronized(this) {
+            if (engine != null) {
+                js("window.onNativeAIReady && window.onNativeAIReady(true, 'Local AI ready · Offline')")
+                return
+            }
+            if (engineInitializing) return
+            engineInitializing = true
+        }
         worker.execute {
             try {
-                if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalStateException("Gemma model file is not installed.")
-                sendStatus("Loading Gemma engine… first load can take a little while.")
+                if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalStateException("Gemma model file is missing or incomplete.")
+                sendStatus("Initializing Gemma engine…")
                 ensureEngineLoaded()
                 sendStatus("Local AI ready · Offline")
                 js("window.onNativeAIReady && window.onNativeAIReady(true, 'Local AI ready · Offline')")
@@ -79,6 +88,8 @@ class MainActivity : Activity() {
                 val message = t.message ?: "Gemma engine initialization failed."
                 sendStatus("Model installed · Initialization failed")
                 js("window.onNativeAIReady && window.onNativeAIReady(false, ${JSONObject.quote(message)})")
+            } finally {
+                synchronized(this) { engineInitializing = false }
             }
         }
     }
