@@ -37,6 +37,13 @@
     <section id="settings" class="panel">
       <div class="sectionhead"><div><div class="eyebrow">PRIVATE CONFIGURATION</div><h2>AI connection</h2><p>Connect an OpenAI-compatible chat API.</p></div></div>
       <div class="card">
+        <h3>On-device AI · Gemma 3 1B</h3>
+        <p class="hint">Run the story model directly on your phone. No API key is needed after the model is imported.</p>
+        <p><b id="localModelStatus">Checking model…</b></p>
+        <div class="row"><button class="primary" id="openModelPage">Get model</button><button class="secondary" id="chooseModel">Import model</button></div>
+        <p class="hint">Import the file <b>gemma3-1b-it-int4.litertlm</b> (approximately 557 MB). Keep the downloaded file until the import completes.</p>
+      </div>
+      <div class="card">
         <label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
         <label>API key<input id="apiKey" type="password" placeholder="Paste your API key"></label>
         <label>Model name<input id="model" placeholder="Enter the model name from your provider"></label>
