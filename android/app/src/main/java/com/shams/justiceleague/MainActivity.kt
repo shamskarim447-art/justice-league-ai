@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private var engine: Engine? = null
     private val modelFile get() = File(filesDir, "gemma3-1b-it-int4.litertlm")
     private val modelUrl = "https://huggingface.co/litert-community/Gemma3-1B-IT"
+    private var pendingBackupJson: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +64,17 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface fun openModelPage() = runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(modelUrl))) }
+        @JavascriptInterface fun saveBackup(json: String) {
+            runOnUiThread {
+                pendingBackupJson = json
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "justice-league-private-backup.json")
+                }
+                startActivityForResult(intent, 4318)
+            }
+        }
         @JavascriptInterface fun generate(payload: String) {
             worker.execute {
                 try {
@@ -100,6 +112,27 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4318) {
+            val json = pendingBackupJson
+            pendingBackupJson = null
+            if (resultCode != RESULT_OK || data?.data == null || json == null) {
+                js("window.onNativeBackupSaved && window.onNativeBackupSaved(false, 'Backup export cancelled.')")
+                return
+            }
+            worker.execute {
+                try {
+                    contentResolver.openOutputStream(data.data!!, "wt").use { output ->
+                        requireNotNull(output) { "Could not create the backup file." }
+                        output.write(json.toByteArray(Charsets.UTF_8))
+                        output.flush()
+                    }
+                    js("window.onNativeBackupSaved && window.onNativeBackupSaved(true, 'Backup saved successfully.')")
+                } catch (t: Throwable) {
+                    js("window.onNativeBackupSaved && window.onNativeBackupSaved(false, ${JSONObject.quote(t.message ?: "Backup export failed.")})")
+                }
+            }
+            return
+        }
         if (requestCode == 4317 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             worker.execute {
