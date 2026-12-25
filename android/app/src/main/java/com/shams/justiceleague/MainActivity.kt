@@ -20,6 +20,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var webViewReady = false
     private lateinit var assetLoader: WebViewAssetLoader
     private val worker = Executors.newSingleThreadExecutor()
     private var engine: Engine? = null
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         assetLoader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         webView = WebView(this)
+        webViewReady = true
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = false
@@ -193,5 +195,5 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed() }
+    override fun onBackPressed() { if (webViewReady && webView.canGoBack()) webView.goBack() else super.onBackPressed() }
 }
