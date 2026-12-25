@@ -28,7 +28,7 @@ const starterMemories=[
 ];
 const DEFAULT_SETTINGS={autoMemory:true,includeMemory:true,historyLimit:24,syntaxToolbar:true,syntaxGuide:true,editMessages:true,regenerateReplies:true,rewindMessages:true,bookmarkMessages:true,searchMessages:true,branchConversations:true,autonomousNarration:true};
 let state=load();
-function load(){try{let s=JSON.parse(localStorage.getItem(KEY));if(s)return {...s,characters:s.characters||structuredClone(starterCharacters),memories:s.memories||structuredClone(starterMemories),messages:s.messages||[],pending:s.pending||[],bookmarks:s.bookmarks||[],branches:s.branches||[],settings:s.settings||{}}}catch(e){}return {characters:structuredClone(starterCharacters),memories:structuredClone(starterMemories),messages:[],pending:[],settings:{autoMemory:true,includeMemory:true,historyLimit:24}}}
+function load(){try{let s=JSON.parse(localStorage.getItem(KEY));if(s)return {...s,characters:s.characters||structuredClone(starterCharacters),memories:s.memories||structuredClone(starterMemories),messages:s.messages||[],pending:s.pending||[],bookmarks:s.bookmarks||[],branches:s.branches||[],settings:{...DEFAULT_SETTINGS,...(s.settings||{})}}}catch(e){}return {characters:structuredClone(starterCharacters),memories:structuredClone(starterMemories),messages:[],pending:[],bookmarks:[],branches:[],settings:{...DEFAULT_SETTINGS}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));$("#memoryCount").textContent=state.memories.length}
 function toast(t){let el=$("#toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2200)}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
