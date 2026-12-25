@@ -97,6 +97,7 @@ class MainActivity : Activity() {
     }
 
     inner class LocalAI {
+        @JavascriptInterface fun initialize() { initializeEngineAsync() }
         @JavascriptInterface fun hasModel(): Boolean = modelFile.exists() && modelFile.length() > 100_000_000L
         @JavascriptInterface fun chooseModel() {
             runOnUiThread {
