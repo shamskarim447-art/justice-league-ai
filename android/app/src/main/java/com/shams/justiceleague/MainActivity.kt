@@ -54,6 +54,34 @@ class MainActivity : Activity() {
     private fun js(script: String) = runOnUiThread { webView.evaluateJavascript(script, null) }
     private fun sendResult(ok: Boolean, value: String) = js("window.onNativeAIResult && window.onNativeAIResult(${ok}, ${JSONObject.quote(value)})")
     private fun sendStatus(value: String) = js("window.onNativeAIStatus && window.onNativeAIStatus(${JSONObject.quote(value)})")
+    private fun ensureEngineLoaded() {
+        if (engine != null) return
+        if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalStateException("Gemma model file is missing or incomplete.")
+        sendStatus("Loading Gemma engine…")
+        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048, cacheDir = cacheDir.absolutePath))
+        try {
+            candidate.initialize()
+            engine = candidate
+        } catch (t: Throwable) {
+            try { candidate.close() } catch (_: Throwable) { }
+            throw t
+        }
+    }
+    private fun initializeEngineAsync() {
+        worker.execute {
+            try {
+                if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalStateException("Gemma model file is not installed.")
+                sendStatus("Loading Gemma engine… first load can take a little while.")
+                ensureEngineLoaded()
+                sendStatus("Local AI ready · Offline")
+                js("window.onNativeAIReady && window.onNativeAIReady(true, 'Local AI ready · Offline')")
+            } catch (t: Throwable) {
+                val message = t.message ?: "Gemma engine initialization failed."
+                sendStatus("Model installed · Initialization failed")
+                js("window.onNativeAIReady && window.onNativeAIReady(false, ${JSONObject.quote(message)})")
+            }
+        }
+    }
 
     inner class LocalAI {
         @JavascriptInterface fun hasModel(): Boolean = modelFile.exists() && modelFile.length() > 100_000_000L
@@ -79,12 +107,7 @@ class MainActivity : Activity() {
             worker.execute {
                 try {
                     if (!hasModel()) throw IllegalStateException("Install the Gemma model first in Settings.")
-                    if (engine == null) {
-                        sendStatus("Loading local AI…")
-                        val candidate = Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = Backend.CPU(), maxNumTokens = 2048, cacheDir = cacheDir.absolutePath))
-                        candidate.initialize()
-                        engine = candidate
-                    }
+                    ensureEngineLoaded()
                     val root = JSONObject(payload)
                     val messages = root.optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
                     val maxOutputTokens = root.optInt("max_tokens", 256).coerceIn(32, 512)
@@ -143,7 +166,8 @@ class MainActivity : Activity() {
                     }
                     if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalArgumentException("That file is too small to be the Gemma 3 1B model.")
                     engine?.close(); engine = null
-                    js("window.onNativeAIImportResult && window.onNativeAIImportResult(true, 'Gemma model installed.')")
+                    js("window.onNativeAIImportResult && window.onNativeAIImportResult(true, 'Gemma model imported. Initializing engine…')")
+                    initializeEngineAsync()
                 } catch (t: Throwable) {
                     modelFile.delete()
                     js("window.onNativeAIImportResult && window.onNativeAIImportResult(false, ${JSONObject.quote(t.message ?: "Import failed")})")
