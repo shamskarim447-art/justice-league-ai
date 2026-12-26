@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         }
         worker.execute {
             try {
-                if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalStateException("Gemma model file is missing or incomplete.")
+                if (!modelFile.exists() || modelFile.length() < 2_000_000_000L) throw IllegalStateException("Gemma model file is missing or incomplete.")
                 sendStatus("Initializing Gemma engine…")
                 ensureEngineLoaded()
                 sendStatus("Local AI ready · Offline")
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
 
     inner class LocalAI {
         @JavascriptInterface fun initialize() { initializeEngineAsync() }
-        @JavascriptInterface fun hasModel(): Boolean = modelFile.exists() && modelFile.length() > 100_000_000L
+        @JavascriptInterface fun hasModel(): Boolean = modelFile.exists() && modelFile.length() > 2_000_000_000L
         @JavascriptInterface fun chooseModel() {
             runOnUiThread {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }
@@ -181,7 +181,7 @@ class MainActivity : Activity() {
                         requireNotNull(input) { "Could not open the selected model file." }
                         modelFile.outputStream().use { output -> input.copyTo(output) }
                     }
-                    if (!modelFile.exists() || modelFile.length() < 100_000_000L) throw IllegalArgumentException("That file is too small to be Gemma 4 E2B. Import the CPU file gemma-4-E2B-it.litertlm (about 2.48 GB), not the GPU variant.")
+                    if (!modelFile.exists() || modelFile.length() < 2_000_000_000L) throw IllegalArgumentException("That file is too small to be Gemma 4 E2B. Import the CPU file gemma-4-E2B-it.litertlm (about 2.48 GB), not the GPU variant.")
                     engine?.close(); engine = null
                     js("window.onNativeAIImportResult && window.onNativeAIImportResult(true, 'Gemma model imported. Initializing engine…')")
                     initializeEngineAsync()
