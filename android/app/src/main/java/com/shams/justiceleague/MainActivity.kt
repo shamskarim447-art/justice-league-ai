@@ -136,6 +136,7 @@ class MainActivity : Activity() {
                         }
                         append("ASSISTANT:")
                     }
+                    if (prompt.length > 9000) throw IllegalArgumentException("The story context is too large for Gemma. Shorten the recent conversation or reduce saved context, then try again.")
                     sendStatus("Thinking offline…")
                     val reply = engine!!.createConversation().use { it.sendMessage(Message.of(prompt), maxOutputToken = maxOutputTokens).toString() }
                     sendResult(requestId, true, reply)
