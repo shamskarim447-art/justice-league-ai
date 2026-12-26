@@ -128,11 +128,11 @@ class MainActivity : Activity() {
                     val messages = root.optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
                     val maxOutputTokens = root.optInt("max_tokens", 256).coerceIn(32, 512)
                     val prompt = buildString {
-                        append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\\n\\n")
+                        append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\n\n")
                         for (i in 0 until messages.length()) {
                             val item = messages.getJSONObject(i)
-                            append(item.optString("role", "user").uppercase()).append(":\\n")
-                            append(item.optString("content")).append("\\n\\n")
+                            append(item.optString("role", "user").uppercase()).append(":\n")
+                            append(item.optString("content")).append("\n\n")
                         }
                         append("ASSISTANT:")
                     }
