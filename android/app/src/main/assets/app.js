@@ -82,23 +82,22 @@ function compactNativeMessages(messages){
  const src=Array.isArray(messages)?messages:[];if(!src.length)return src;
  const first=src[0],hasSystem=first?.role==="system";
  const rest=src.slice(hasSystem?1:0);
- const clipLines=(value,budget,lineLimit)=>{const lines=String(value||"").split(/\\n+/).filter(Boolean);let out="",left=budget;for(const line of lines){if(left<=0)break;const part=line.slice(0,Math.min(lineLimit,left));if(!part)continue;const next=(out?"\\n":"")+part;if(next.length>left)break;out+=next;left-=next.length;}return out;};
+ const clipLines=(value,budget,lineLimit)=>{const lines=String(value||"").split(/\n+/).filter(Boolean);let out="",left=budget;for(const line of lines){if(left<=0)break;const part=line.slice(0,Math.min(lineLimit,left));if(!part)continue;const next=(out?"\n":"")+part;if(next.length>left)break;out+=next;left-=next.length;}return out;};
  let system="";
  const raw=hasSystem?String(first.content||""):"";
- const archiveMark="COMPLETE EDITABLE CHARACTER ARCHIVE (authoritative):\\n";
- const memoryMark="SAVED STORY MEMORY — preserve these facts across scenes (authoritative):\\n";
- const pendingMark="UNCONFIRMED MEMORY SUGGESTIONS (never treat as canon):\\n";
+ const archiveMark="COMPLETE EDITABLE CHARACTER ARCHIVE (authoritative):\n";
+ const memoryMark="SAVED STORY MEMORY — preserve these facts across scenes (authoritative):\n";
+ const pendingMark="UNCONFIRMED MEMORY SUGGESTIONS (never treat as canon):\n";
  if(raw.includes(archiveMark)&&raw.includes(memoryMark)){
-  const base=raw.slice(0,raw.indexOf(archiveMark));
   const archiveStart=raw.indexOf(archiveMark)+archiveMark.length;
   const memoryStart=raw.indexOf(memoryMark);
   const pendingStart=raw.indexOf(pendingMark);
   const archive=raw.slice(archiveStart,memoryStart);
   const memory=raw.slice(memoryStart+memoryMark.length,pendingStart>=0?pendingStart:raw.length);
-  const core="You narrate this alternate DC universe and control every character except Batwoman (Shams). Never write Batwoman's actions, dialogue, thoughts, feelings, or decisions; never assume she is present. Advance the world independently with believable cause-and-effect, distinct character voices, suspense, meaningful developments, and continuity. Write immersive novel-style prose, normally 3–5 developed paragraphs when warranted. Narration/actions use single asterisks; spoken dialogue uses double quotation marks. Blend them naturally. No labels, rigid templates, double-asterisk narration, repetitive recaps, or forced questions. Preserve secrets and who knows them. Do not resolve the illegal laboratory mystery prematurely.\\n";
+  const core="You narrate this alternate DC universe and control every character except Batwoman (Shams). Never write Batwoman's actions, dialogue, thoughts, feelings, or decisions; never assume she is present. Advance the world independently with believable cause-and-effect, distinct character voices, suspense, meaningful developments, and continuity. Write immersive novel-style prose, normally 3–5 developed paragraphs when warranted. Narration/actions use single asterisks; spoken dialogue uses double quotation marks. Blend them naturally. No labels, rigid templates, double-asterisk narration, repetitive recaps, or forced questions. Preserve secrets and who knows them. Do not resolve the illegal laboratory mystery prematurely.\n";
   const chars=clipLines(archive,1550,230);
   const memories=clipLines(memory,2550,230);
-  system=core+"\\nCHARACTER ARCHIVE (editable canon):\\n"+chars+"\\nSAVED MEMORIES (canon):\\n"+memories;
+  system=core+"\nCHARACTER ARCHIVE (editable canon):\n"+chars+"\nSAVED MEMORIES (canon):\n"+memories;
  }else{
   system=raw.slice(0,650);
  }
@@ -111,8 +110,7 @@ function compactNativeMessages(messages){
   picked.unshift({role:m.role==="assistant"?"assistant":"user",content});
   historyBudget-=content.length;
  }
- const compact=[...(system?[{role:"system",content:system}]:[]),...picked];
- return compact;
+ return [...(system?[{role:"system",content:system}]:[]),...picked];
 }
 async function callAI(messages,max_tokens=560){if(nativeModelInstalled()&&!nativeModelReady())throw Error("Gemma is still initializing. Wait until Settings shows Local AI ready.");if(nativeModelReady()){const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}})}let s=state.settings;if(!s.apiKey||!s.model)throw Error("Add your API key and model name in Settings first.");let url=(s.apiBase||"https://api.openai.com/v1")+"/chat/completions";let r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},body:JSON.stringify({model:s.model,messages,max_tokens,temperature:0.92})});let data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error?.message||`API error ${r.status}`);return data.choices?.[0]?.message?.content||""}
 $("#testConnection").onclick=async()=>{try{toast("Testing…");let x=await callAI([{role:"user",content:"Reply with exactly: Connection successful."}],30);toast(x.slice(0,90)||"Connected")}catch(e){alert(e.message)}};
