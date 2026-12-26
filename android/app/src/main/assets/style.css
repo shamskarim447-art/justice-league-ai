@@ -99,3 +99,11 @@ input:focus,select:focus,textarea:focus{border-color:#aaa0c8;box-shadow:0 0 0 2p
  #chat .messages{min-height:38svh;max-height:none}
  #chat .composer{position:relative;bottom:auto}
 }
+
+
+/* Build 15: reliable touch scrolling for the chat history */
+#chat.active{display:flex;flex-direction:column;min-height:0;height:auto;overflow:visible}
+#chat .messages{display:flex;flex:1 1 auto;height:auto;min-height:240px;max-height:none;overflow-y:scroll;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;min-height:38vh;max-height:calc(100svh - 330px);}
+#chat .composer{position:relative;bottom:auto;flex:0 0 auto;margin-top:8px;}
+#chat .footnote{flex:0 0 auto}
+@media(max-width:600px){#chat .messages{min-height:32vh;max-height:calc(100svh - 310px);padding-bottom:28px}#chat.active{min-height:0}}
