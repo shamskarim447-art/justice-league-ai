@@ -86,3 +86,16 @@ input:focus,select:focus,textarea:focus{border-color:#aaa0c8;box-shadow:0 0 0 2p
  .composer{bottom:calc(6px + env(safe-area-inset-bottom))}
  .syntax-toolbar button{font-size:10px;padding:8px}
 }
+
+
+/* Build 14 chat viewport and composer layout fix */
+#chat.active{display:flex;flex-direction:column;min-height:0}
+#chat .messages{height:auto;min-height:240px;max-height:none;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:14px 4px 22px;scroll-padding-bottom:24px}
+#chat .composer{position:relative;inset:auto;flex:0 0 auto;margin-top:8px;z-index:1}
+#chat .footnote{flex:0 0 auto;margin:8px 0 4px;padding-bottom:env(safe-area-inset-bottom)}
+#chat .chathead,#chat .chat-tools,#chat .syntax-toolbar{flex:0 0 auto}
+@media(max-width:700px){
+ #chat.active{min-height:calc(100svh - 145px)}
+ #chat .messages{min-height:38svh;max-height:none}
+ #chat .composer{position:relative;bottom:auto}
+}
