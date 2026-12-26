@@ -55,7 +55,7 @@ class MainActivity : Activity() {
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
     private fun js(script: String) = runOnUiThread { webView.evaluateJavascript(script, null) }
-    private fun sendResult(ok: Boolean, value: String) = js("window.onNativeAIResult && window.onNativeAIResult(${ok}, ${JSONObject.quote(value)})")
+    private fun sendResult(requestId: String, ok: Boolean, value: String) = js("window.onNativeAIResult && window.onNativeAIResult(${JSONObject.quote(requestId)}, ${ok}, ${JSONObject.quote(value)})")
     private fun sendStatus(value: String) = js("window.onNativeAIStatus && window.onNativeAIStatus(${JSONObject.quote(value)})")
     private fun ensureEngineLoaded() {
         if (engine != null) return
@@ -119,27 +119,29 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun generate(payload: String) {
             worker.execute {
+                var requestId = ""
                 try {
+                    val root = JSONObject(payload)
+                    requestId = root.optString("request_id", "")
                     if (!hasModel()) throw IllegalStateException("Install the Gemma model first in Settings.")
                     ensureEngineLoaded()
-                    val root = JSONObject(payload)
                     val messages = root.optJSONArray("messages") ?: throw IllegalArgumentException("No conversation was provided.")
                     val maxOutputTokens = root.optInt("max_tokens", 256).coerceIn(32, 512)
                     val prompt = buildString {
-                        append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\n\n")
+                        append("You are the Justice League multi-role story AI. Follow the system instructions and roleplay continuity in the conversation below. Do not write the user's character's dialogue, actions, thoughts, feelings, or decisions. Respond only as the assistant.\\n\\n")
                         for (i in 0 until messages.length()) {
                             val item = messages.getJSONObject(i)
-                            append(item.optString("role", "user").uppercase()).append(":\n")
-                            append(item.optString("content")).append("\n\n")
+                            append(item.optString("role", "user").uppercase()).append(":\\n")
+                            append(item.optString("content")).append("\\n\\n")
                         }
                         append("ASSISTANT:")
                     }
                     sendStatus("Thinking offline…")
                     val reply = engine!!.createConversation().use { it.sendMessage(Message.of(prompt), maxOutputToken = maxOutputTokens).toString() }
-                    sendResult(true, reply)
+                    sendResult(requestId, true, reply)
                     sendStatus("Local AI ready · Offline")
                 } catch (t: Throwable) {
-                    sendResult(false, t.message ?: "Local AI failed.")
+                    sendResult(requestId, false, t.message ?: "Local AI failed.")
                     sendStatus(if (hasModel()) "Local AI not loaded" else "Model not installed")
                 }
             }
