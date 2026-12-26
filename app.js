@@ -78,7 +78,42 @@ function nativeModelReady(){return nativeEngineReady}
 function refreshLocalModel(){const el=$("#localModelStatus");if(el)el.textContent=nativeEngineReady?"Local AI ready · Offline":nativeModelInstalled()?"Model installed · Initializing engine…":"Model not installed yet";if(nativeModelInstalled()&&!nativeEngineReady&&window.LocalAI?.initialize)LocalAI.initialize()}
 $("#openModelPage").onclick=()=>{try{LocalAI.openModelPage()}catch(e){alert("Open Hugging Face and find litert-community/Gemma3-1B-IT.")}};
 $("#chooseModel").onclick=()=>{try{LocalAI.chooseModel()}catch(e){alert("Model import is available in the Android app.")}};
-function compactNativeMessages(messages){const src=Array.isArray(messages)?messages:[];if(!src.length)return src;const first=src[0];const result=[];if(first?.role==="system")result.push({role:"system",content:String(first.content||"").slice(0,17500)});const rest=src.slice(first?.role==="system"?1:0).slice(-8);let budget=6500;const picked=[];for(let i=rest.length-1;i>=0&&budget>0;i--){const m=rest[i];let content=String(m.content||"");const allowance=Math.min(i===rest.length-1?1500:850,budget);if(content.length>allowance)content=content.slice(-allowance);picked.unshift({role:m.role==="assistant"?"assistant":"user",content});budget-=content.length;}return [...result,...picked];}
+function compactNativeMessages(messages){
+ const src=Array.isArray(messages)?messages:[];if(!src.length)return src;
+ const first=src[0],hasSystem=first?.role==="system";
+ const rest=src.slice(hasSystem?1:0);
+ const clipLines=(value,budget,lineLimit)=>{const lines=String(value||"").split(/\\n+/).filter(Boolean);let out="",left=budget;for(const line of lines){if(left<=0)break;const part=line.slice(0,Math.min(lineLimit,left));if(!part)continue;const next=(out?"\\n":"")+part;if(next.length>left)break;out+=next;left-=next.length;}return out;};
+ let system="";
+ const raw=hasSystem?String(first.content||""):"";
+ const archiveMark="COMPLETE EDITABLE CHARACTER ARCHIVE (authoritative):\\n";
+ const memoryMark="SAVED STORY MEMORY — preserve these facts across scenes (authoritative):\\n";
+ const pendingMark="UNCONFIRMED MEMORY SUGGESTIONS (never treat as canon):\\n";
+ if(raw.includes(archiveMark)&&raw.includes(memoryMark)){
+  const base=raw.slice(0,raw.indexOf(archiveMark));
+  const archiveStart=raw.indexOf(archiveMark)+archiveMark.length;
+  const memoryStart=raw.indexOf(memoryMark);
+  const pendingStart=raw.indexOf(pendingMark);
+  const archive=raw.slice(archiveStart,memoryStart);
+  const memory=raw.slice(memoryStart+memoryMark.length,pendingStart>=0?pendingStart:raw.length);
+  const core="You narrate this alternate DC universe and control every character except Batwoman (Shams). Never write Batwoman's actions, dialogue, thoughts, feelings, or decisions; never assume she is present. Advance the world independently with believable cause-and-effect, distinct character voices, suspense, meaningful developments, and continuity. Write immersive novel-style prose, normally 3–5 developed paragraphs when warranted. Narration/actions use single asterisks; spoken dialogue uses double quotation marks. Blend them naturally. No labels, rigid templates, double-asterisk narration, repetitive recaps, or forced questions. Preserve secrets and who knows them. Do not resolve the illegal laboratory mystery prematurely.\\n";
+  const chars=clipLines(archive,1550,230);
+  const memories=clipLines(memory,2550,230);
+  system=core+"\\nCHARACTER ARCHIVE (editable canon):\\n"+chars+"\\nSAVED MEMORIES (canon):\\n"+memories;
+ }else{
+  system=raw.slice(0,650);
+ }
+ const picked=[];let historyBudget=1550;
+ for(let i=rest.length-1;i>=0&&historyBudget>0&&picked.length<6;i--){
+  const m=rest[i];let content=String(m.content||"");
+  const allowance=Math.min(i===rest.length-1?650:300,historyBudget);
+  if(content.length>allowance)content=content.slice(-allowance);
+  if(!content)continue;
+  picked.unshift({role:m.role==="assistant"?"assistant":"user",content});
+  historyBudget-=content.length;
+ }
+ const compact=[...(system?[{role:"system",content:system}]:[]),...picked];
+ return compact;
+}
 async function callAI(messages,max_tokens=560){if(nativeModelInstalled()&&!nativeModelReady())throw Error("Gemma is still initializing. Wait until Settings shows Local AI ready.");if(nativeModelReady()){const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}})}let s=state.settings;if(!s.apiKey||!s.model)throw Error("Add your API key and model name in Settings first.");let url=(s.apiBase||"https://api.openai.com/v1")+"/chat/completions";let r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},body:JSON.stringify({model:s.model,messages,max_tokens,temperature:0.92})});let data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error?.message||`API error ${r.status}`);return data.choices?.[0]?.message?.content||""}
 $("#testConnection").onclick=async()=>{try{toast("Testing…");let x=await callAI([{role:"user",content:"Reply with exactly: Connection successful."}],30);toast(x.slice(0,90)||"Connected")}catch(e){alert(e.message)}};
 async function suggestMemories(userText,reply){if(state.settings.autoMemory===false)return;try{let prompt=`Review this latest roleplay exchange and suggest ONLY durable new facts worth remembering: established events, relationship changes, new secrets/knowledge, timeline changes, or canon explicitly confirmed by the user. Capture important new canon: who learned what, who was present, promises, injuries, unresolved clues, mission outcomes, changed loyalties, relationship shifts, and consequences. Do not suggest guesses, temporary details, or facts already present in existing memory. Do not invent facts. Return valid JSON only: {"items":[{"category":"Timeline|Relationships|Secrets|Mysteries|Character development|Canon","text":"one concise memory"}]}. If nothing important, return {"items":[]}.\nExisting memory:\n${state.memories.map(m=>m.text).join("\n")}\nUser: ${userText}\nAssistant: ${reply}`;let out=await callAI([{role:"system",content:"You are a precise story continuity archivist. Extract only explicit durable facts. Preserve uncertainty and who knows each secret. Return valid JSON only, no markdown."},{role:"user",content:prompt}],500);let j=JSON.parse(out.replace(/```json|```/g,"").trim());const candidates=(j.items||[]).filter(x=>x.text&&x.category).map(x=>({cat:x.category,text:String(x.text).trim()}));const known=new Set([...state.memories,...(state.pending||[])].map(m=>String(m.text||"").trim().toLowerCase()));const fresh=candidates.filter(x=>x.text&&!known.has(x.text.toLowerCase()));state.pending=[...(state.pending||[]),...fresh].slice(0,10);save();renderPending()}catch(e){console.warn("Memory suggestion failed",e)}}
