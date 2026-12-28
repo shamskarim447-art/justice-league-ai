@@ -60,7 +60,7 @@
         <p class="hint">Download and import <b>gemma-4-E2B-it.litertlm</b> (approximately 2.48 GB). Choose the CPU file, not the GPU variant. Keep at least 6 GB free and leave the download file in place until import finishes. The previous Gemma 3 model file is preserved.</p>
       </div>
       <div class="card">
-        <label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
+        <h3>AI mode</h3><label>Choose engine<select id="aiMode"><option value="cloud" selected>Online AI (recommended)</option><option value="local">On-device AI</option></select></label><label class="check"><input type="checkbox" id="dataSaver" checked> Data Saver — send compact story context</label><p class="hint">Online AI takes priority when selected, even if a local model is installed. Data Saver limits context and reply size and skips automatic background memory-extraction requests.</p><h3>Quick setup · Google Gemini</h3><p class="hint">Use Gemini Flash-Lite. Create an API key in Google AI Studio, then apply this preset.</p><div class="row"><button class="secondary" id="geminiPreset">Use Gemini Flash-Lite</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get API key</a></div><label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
         <label>API key<input id="apiKey" type="password" placeholder="Paste your API key"></label>
         <label>Model name<input id="model" placeholder="Enter the model name from your provider"></label>
         <div class="row"><button class="primary" id="saveSettings">Save connection</button><button class="secondary" id="testConnection">Test</button></div>
