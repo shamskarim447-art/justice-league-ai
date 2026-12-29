@@ -107,3 +107,11 @@ input:focus,select:focus,textarea:focus{border-color:#aaa0c8;box-shadow:0 0 0 2p
 #chat .composer{position:relative;bottom:auto;flex:0 0 auto;margin-top:8px;}
 #chat .footnote{flex:0 0 auto}
 @media(max-width:600px){#chat .messages{min-height:32vh;max-height:calc(100svh - 310px);padding-bottom:28px}#chat.active{min-height:0}}
+
+/* Build 25: readable roleplay typography — narration subdued, spoken dialogue bright */
+.msgcontent{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.72;letter-spacing:.01em;color:#e4e7ee}
+.msgcontent .narration{color:#9ca5b5;font-style:italic;font-weight:400}
+.msgcontent .narration.strong{color:#8993a5;font-weight:600}
+.msgcontent .dialogue{color:#f5f6fa;font-style:normal;font-weight:650}
+.msg.ai .msgcontent{color:#e0e4ec}
+.msg.user .msgcontent{color:#f0edf8}
