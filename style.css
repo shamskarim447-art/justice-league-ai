@@ -115,3 +115,20 @@ input:focus,select:focus,textarea:focus{border-color:#aaa0c8;box-shadow:0 0 0 2p
 .msgcontent .dialogue{color:#f5f6fa;font-style:normal;font-weight:650}
 .msg.ai .msgcontent{color:#e0e4ec}
 .msg.user .msgcontent{color:#f0edf8}
+
+
+/* Build 26: mobile safe-area, stable navigation and readable chat text */
+html,body{font-family:Roboto,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif!important}
+.app{padding-top:env(safe-area-inset-top)}
+.top{min-width:0;padding-top:calc(18px + env(safe-area-inset-top));gap:10px}
+.top>div{min-width:0}
+.tabs{width:100%;max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;white-space:nowrap;line-height:1.25}
+.msg,.msgcontent,.msgtools button,.chathead,.composer,.footnote{font-family:Roboto,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif!important}
+.msgcontent{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.msgcontent .narration{color:#929bad!important;font-style:italic;font-weight:400}
+.msgcontent .narration.strong{color:#7f899d!important;font-weight:500}
+.msgcontent .dialogue{color:#f7f8fc!important;font-style:normal;font-weight:600}
+.msgcontent .narration,.msgcontent .dialogue{display:inline}
+@media(max-width:600px){.top{padding-left:14px;padding-right:14px}.tabs{padding-left:8px;padding-right:8px}.tab{padding:10px 11px;font-size:12px}}
