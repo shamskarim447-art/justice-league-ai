@@ -1,5 +1,5 @@
 name: Justice League Android APK
-# Build 26: mobile readability, safe-area navigation, and clearer API errors.
+# Build 27: enforce double-asterisk narration and spoken-dialogue formatting.
 
 on:
   push:
