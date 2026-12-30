@@ -1,4 +1,4 @@
-// Justice League 1.4.8 Build 24 — cloud AI and low-data mode.
+// Justice League 1.4.10 Build 26 — mobile readability and error handling.
 plugins {
     id 'com.android.application'
 }
@@ -16,8 +16,8 @@ android {
         applicationId 'com.shams.justiceleague'
         minSdk 24
         targetSdk 35
-        versionCode 25
-        versionName '1.4.9'
+        versionCode 26
+        versionName '1.4.10'
     }
 
     signingConfigs {
