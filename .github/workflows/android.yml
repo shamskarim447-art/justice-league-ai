@@ -1,5 +1,5 @@
 name: Justice League Android APK
-# Rebuild after cloud AI and data saver integration.
+# Build 26: mobile readability, safe-area navigation, and clearer API errors.
 
 on:
   push:
