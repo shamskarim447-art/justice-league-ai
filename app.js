@@ -165,7 +165,7 @@ function cleanGeneratedReply(value){
  return s;
 }
 function compactCloudMessages(messages){const src=Array.isArray(messages)?messages:[];if(!src.length)return src;const rawSystem=String(src[0]?.content||"");const system=rawSystem.length>7200?rawSystem.slice(0,4200)+"\n[Middle context compressed for data saving]\n"+rawSystem.slice(-3000):rawSystem;const rest=src.slice(1);const picked=[];let budget=state.settings.dataSaver!==false?4200:9000;const count=state.settings.dataSaver!==false?6:12;for(let i=rest.length-1;i>=0&&budget>0&&picked.length<count;i--){const m=rest[i];let content=String(m.content||"");content=content.slice(-Math.min(state.settings.dataSaver!==false?900:1800,budget));if(content){picked.unshift({role:m.role==="assistant"?"assistant":"user",content});budget-=content.length}}return [{role:"system",content:system},...picked]}
-async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{}){
+async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{},signal){
  if(!settings.apiKey||!settings.model)throw Error("Set up Online AI in Settings: add an API key and save the connection.");
  const compact=settings.dataSaver!==false?compactCloudMessages(messages):messages;
  const outputLimit=settings.dataSaver!==false?Math.min(max_tokens,420):Math.min(max_tokens,560);
@@ -194,7 +194,7 @@ async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{
   headers.Authorization="Bearer "+settings.apiKey;
   body={model:settings.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false};
  }
- const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body)});
+ const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal});
  const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){}
  if(!response.ok){
   const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";
@@ -291,7 +291,7 @@ async function runConnectionDiagnostics(){
      let answer;
      try{
       answer=await Promise.race([
-       requestCloudAI([{role:"user",content:"Reply with exactly: Connection successful."}],30,{...state.settings,apiBase:base,apiKey:key,model,dataSaver:true}),
+       requestCloudAI([{role:"user",content:"Reply with exactly: Connection successful."}],30,{...state.settings,apiBase:base,apiKey:key,model,dataSaver:true},controller.signal),
        new Promise((_,reject)=>controller.signal.addEventListener("abort",()=>reject(new DOMException("Timed out after 25 seconds.","AbortError")),{once:true}))
       ]);
      }finally{clearTimeout(timeout);}
