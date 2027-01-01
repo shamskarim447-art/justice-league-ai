@@ -159,3 +159,5 @@ $("#importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let
 $("#resetBtn").onclick=()=>{if(confirm("This permanently erases chats, memories, characters, and settings from this browser. Export a backup first. Continue?")){localStorage.removeItem(KEY);state=load();save();renderMessages();renderMemories();renderCharacters();settingsLoad();toast("App data erased.")}};
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
+
+// Build 28 final validation sync marker.
