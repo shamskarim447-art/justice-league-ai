@@ -61,7 +61,15 @@ function renderBookmarks(){let el=$("#bookmarkList");if(!el)return;let saved=sta
 function jumpToMessage(i){tab("chat");setTimeout(()=>$("#message-"+i)?.scrollIntoView({behavior:"smooth",block:"center"}),80)}
 function removeBookmark(i){if(state.messages[i])state.messages[i].bookmarked=false;save();renderMessages();renderBookmarks()}
 function renderBranches(){let el=$("#branchList");if(!el)return;el.innerHTML=(state.branches||[]).map((b,i)=>'<article class="memoryitem"><div class="meta">Alternate story · '+escapeHTML(new Date(b.createdAt).toLocaleString())+'</div><p>'+escapeHTML(b.label||"Branch "+(i+1))+'</p><div class="actions"><button class="secondary" onclick="restoreBranch('+i+')">Restore branch</button><button class="danger" onclick="deleteBranch('+i+')">Delete</button></div></article>').join("")||'<p class="hint">No alternate branches saved yet.</p>'}
-function restoreBranch(i){let b=state.branches[i];if(!b)return;if(!confirm("Restore this saved alternate story? Your current chat will be saved as another branch first."))return;state.branches.push({label:"Saved before restoring branch",createdAt:new Date().toISOString(),messages:structuredClone(state.messages)});state.messages=structuredClone(b.messages);save();renderMessages();renderBranches();toast("Alternate branch restored.")}
+function restoreBranch(i){
+ const b=state.branches[i];if(!b)return;
+ if(!confirm("Restore this saved alternate story? Your current story data will be saved as another branch first."))return;
+ const current={characters:structuredClone(state.characters||[]),memories:structuredClone(state.memories||[]),messages:structuredClone(state.messages||[]),pending:structuredClone(state.pending||[]),bookmarks:structuredClone(state.bookmarks||[]),settings:structuredClone(state.settings||{})};
+ const previous={label:"Saved before restoring branch",createdAt:new Date().toISOString(),messages:structuredClone(state.messages||[]),snapshot:current};
+ const snapshot=b.snapshot?structuredClone(b.snapshot):{messages:structuredClone(b.messages||[])};
+ state={...state,...snapshot,branches:[...(state.branches||[]),previous]};
+ save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBookmarks();renderBranches();toast("Alternate story and its saved continuity restored.");
+}
 function deleteBranch(i){if(!confirm("Delete this saved branch?"))return;state.branches.splice(i,1);save();renderBranches()}
 
 function renderMemories(){let q=$("#memorySearch").value.toLowerCase(),f=$("#memoryFilter").value;let arr=state.memories.map((m,i)=>({...m,i})).filter(m=>(f==="all"||m.cat===f)&&m.text.toLowerCase().includes(q));$("#memoryList").innerHTML=arr.map(m=>`<article class="memoryitem"><div class="meta">${escapeHTML(m.cat)} ${m.pinned?" · PINNED":""}</div><p>${escapeHTML(m.text)}</p><div class="actions"><button class="secondary" onclick="editMemory(${m.i})">Edit</button><button class="secondary" onclick="togglePin(${m.i})">${m.pinned?"Unpin":"Pin"}</button><button class="danger" onclick="deleteMemory(${m.i})">Delete</button></div></article>`).join("")||'<p class="hint">No memories found.</p>';updateMemoryCount()}
@@ -255,7 +263,7 @@ async function importBackupText(raw){
   const j=JSON.parse(raw);
   if(!j.characters||!j.memories||!Array.isArray(j.messages))throw Error("This file is not a valid Justice League backup.");
   const currentKey=state.settings?.apiKey||"";
-  const safetyBranch={label:"Automatic snapshot before backup import",createdAt:new Date().toISOString(),messages:structuredClone(state.messages||[])};
+  const safetyBranch={label:"Automatic snapshot before backup import",createdAt:new Date().toISOString(),messages:structuredClone(state.messages||[]),snapshot:{characters:structuredClone(state.characters||[]),memories:structuredClone(state.memories||[]),messages:structuredClone(state.messages||[]),pending:structuredClone(state.pending||[]),bookmarks:structuredClone(state.bookmarks||[]),settings:structuredClone(state.settings||{})}};
   state={...state,...j,characters:Array.isArray(j.characters)?j.characters:structuredClone(starterCharacters),memories:Array.isArray(j.memories)?j.memories:structuredClone(starterMemories),messages:Array.isArray(j.messages)?j.messages:[],pending:Array.isArray(j.pending)?j.pending:[],bookmarks:Array.isArray(j.bookmarks)?j.bookmarks:[],branches:[safetyBranch,...(Array.isArray(j.branches)?j.branches:[])],settings:{...DEFAULT_SETTINGS,...(j.settings||{}),apiKey:currentKey||j.settings?.apiKey||""}};
   state.messages=state.messages.map((m,i)=>({...m,id:m.id||("import-"+i+"-"+String(m.content||"").length)}));
   const saved=save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
