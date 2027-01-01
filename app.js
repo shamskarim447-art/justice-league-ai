@@ -161,6 +161,7 @@ async function runConnectionDiagnostics(){
    const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const value=localStorage.getItem(key);localStorage.removeItem(key);
    add("Local storage",value==="ok"?"pass":"fail",value==="ok"?"App storage read/write test passed.":"Storage returned an unexpected value.");
   }catch(e){add("Local storage","fail",e.message||"Storage is blocked or full.");}
+  try{const size=JSON.stringify(state).length*2;add("Saved data size",size<3500000?"pass":"warn",Math.round(size/1024)+" KB estimated. "+(size<3500000?"Within the app storage target.":"Large chat data may approach the browser storage limit; export a backup and archive old chats."));}catch(e){add("Saved data size","fail","Could not measure saved data: "+e.message);}
   const dataOK=!!(state&&Array.isArray(state.messages)&&Array.isArray(state.memories)&&Array.isArray(state.characters)&&state.settings);
   add("Saved story data",dataOK?"pass":"fail",dataOK?"Chat, memory, character and settings structures are loaded.":"One or more saved data collections are missing.");
   const backupOK=typeof exportBackup==="function"&&!!$("#importFile");
@@ -173,6 +174,8 @@ async function runConnectionDiagnostics(){
    add("Backup data integrity",backupValid?"pass":"fail",backupValid?"Current chats, memories and characters serialize and validate; API key is excluded.":"Backup data is missing required collections.");
   }catch(e){add("Backup data integrity","fail",e.message||"Saved data could not be serialized.");}
   const mode=$("#aiMode")?.value||state.settings.aiMode||"cloud";
+  add("AI mode saved",mode===state.settings.aiMode?"pass":"warn",mode===state.settings.aiMode?"Selected AI mode is saved.":"Selected AI mode has not been saved yet; save settings before chatting.");
+  add("Data Saver",$("#dataSaver")?.checked?"pass":"warn",$("#dataSaver")?.checked?"Compact context mode is enabled to reduce data use.":"Data Saver is off; requests may use more mobile data.");
   if(mode==="local"){
    let installed=false;try{installed=!!(window.LocalAI&&LocalAI.hasModel())}catch(e){}
    add("Local model file",installed?"pass":"fail",installed?"Android confirms the local model file is present and complete.":"No complete local model file was found.");
@@ -195,6 +198,8 @@ async function runConnectionDiagnostics(){
    }catch(e){add("API endpoint","fail",e.message||"Invalid API base URL.");}
    add("API key",key?"pass":"fail",key?"A key is entered; its value is hidden from this report.":"API key is empty.");
    add("Model name",model?"pass":"fail",model?"Model is set to "+model:"Model name is empty.");
+   const saved=String(state.settings.apiBase||"").replace(/\/$/,"")===base&&state.settings.apiKey===key&&state.settings.model===model&&state.settings.aiMode==="cloud";
+   add("Connection settings saved",saved?"pass":"warn",saved?"Endpoint, key and model match the saved connection.":"The form differs from saved settings; after a successful test, tap Save connection before chatting.");
    if(endpoint&&key&&model){
     try{
      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
