@@ -246,19 +246,29 @@ $("#exportBtn").onclick=exportBackup;
 if($("#exportSettingsBtn"))$("#exportSettingsBtn").onclick=exportBackup;
 window.onNativeBackupSaved=function(ok,message){if(ok)toast(message||"Backup saved successfully.");else alert(message||"Backup could not be saved.")};
 
-$("#importBtn").onclick=()=>$("#importFile").click();
-$("#importFile").onchange=async e=>{
- let f=e.target.files[0];if(!f)return;
+async function importBackupText(raw){
  try{
-  let j=JSON.parse(await f.text());
+  const j=JSON.parse(raw);
   if(!j.characters||!j.memories||!Array.isArray(j.messages))throw Error("This file is not a valid Justice League backup.");
   const currentKey=state.settings?.apiKey||"";
   const safetyBranch={label:"Automatic snapshot before backup import",createdAt:new Date().toISOString(),messages:structuredClone(state.messages||[])};
   state={...state,...j,characters:Array.isArray(j.characters)?j.characters:structuredClone(starterCharacters),memories:Array.isArray(j.memories)?j.memories:structuredClone(starterMemories),messages:Array.isArray(j.messages)?j.messages:[],pending:Array.isArray(j.pending)?j.pending:[],bookmarks:Array.isArray(j.bookmarks)?j.bookmarks:[],branches:[safetyBranch,...(Array.isArray(j.branches)?j.branches:[])],settings:{...DEFAULT_SETTINGS,...(j.settings||{}),apiKey:currentKey||j.settings?.apiKey||""}};
   state.messages=state.messages.map((m,i)=>({...m,id:m.id||("import-"+i+"-"+String(m.content||"").length)}));
-  save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
+  const saved=save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
+  if(!saved)throw Error("Backup loaded, but this device could not save it. Check available storage and export a backup.");
   toast("Backup imported. Previous chat preserved as an alternate branch.");
- }catch(err){alert(err.message)}
+  return true;
+ }catch(err){alert("Backup import failed: "+err.message);return false}
+}
+window.onNativeBackupImport=importBackupText;
+window.onNativeBackupImportError=message=>alert("Backup import failed: "+message);
+$("#importBtn").onclick=()=>{
+ try{if(window.LocalAI&&typeof LocalAI.chooseBackup==="function"){LocalAI.chooseBackup();return}}catch(e){}
+ $("#importFile").click();
+};
+$("#importFile").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ await importBackupText(await f.text());
  e.target.value="";
 };
 $("#resetBtn").onclick=()=>{if(confirm("This permanently erases chats, memories, characters, and settings from this browser. Export a backup first. Continue?")){localStorage.removeItem(KEY);state=load();save();renderMessages();renderMemories();renderCharacters();settingsLoad();toast("App data erased.")}};
