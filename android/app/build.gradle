@@ -1,4 +1,4 @@
-// Justice League 1.4.12 Build 28 — mandatory double-asterisk narration.
+// Justice League 1.4.14 Build 30 — mandatory double-asterisk narration.
 plugins {
     id 'com.android.application'
 }
@@ -16,8 +16,8 @@ android {
         applicationId 'com.shams.justiceleague'
         minSdk 24
         targetSdk 35
-        versionCode 29
-        versionName '1.4.13'
+        versionCode 30
+        versionName '1.4.14'
     }
 
     signingConfigs {
