@@ -117,6 +117,15 @@ class MainActivity : Activity() {
                 startActivityForResult(intent, 4318)
             }
         }
+        @JavascriptInterface fun chooseBackup() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(intent, 4319)
+            }
+        }
         @JavascriptInterface fun generate(payload: String) {
             worker.execute {
                 var requestId = ""
@@ -169,6 +178,21 @@ class MainActivity : Activity() {
                     js("window.onNativeBackupSaved && window.onNativeBackupSaved(true, 'Backup saved successfully.')")
                 } catch (t: Throwable) {
                     js("window.onNativeBackupSaved && window.onNativeBackupSaved(false, ${JSONObject.quote(t.message ?: "Backup export failed.")})")
+                }
+            }
+            return
+        }
+        if (requestCode == 4319 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            worker.execute {
+                try {
+                    val json = contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input) { "Could not open the selected backup file." }
+                        input.readBytes().toString(Charsets.UTF_8)
+                    }
+                    js("window.onNativeBackupImport && window.onNativeBackupImport(${JSONObject.quote(json)})")
+                } catch (t: Throwable) {
+                    js("window.onNativeBackupImportError && window.onNativeBackupImportError(${JSONObject.quote(t.message ?: "Could not read the backup file.")})")
                 }
             }
             return
