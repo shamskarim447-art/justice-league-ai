@@ -139,71 +139,78 @@ function cleanGeneratedReply(value){
 }
 function compactCloudMessages(messages){const src=Array.isArray(messages)?messages:[];if(!src.length)return src;const rawSystem=String(src[0]?.content||"");const system=rawSystem.length>7200?rawSystem.slice(0,4200)+"\n[Middle context compressed for data saving]\n"+rawSystem.slice(-3000):rawSystem;const rest=src.slice(1);const picked=[];let budget=state.settings.dataSaver!==false?4200:9000;const count=state.settings.dataSaver!==false?6:12;for(let i=rest.length-1;i>=0&&budget>0&&picked.length<count;i--){const m=rest[i];let content=String(m.content||"");content=content.slice(-Math.min(state.settings.dataSaver!==false?900:1800,budget));if(content){picked.unshift({role:m.role==="assistant"?"assistant":"user",content});budget-=content.length}}return [{role:"system",content:system},...picked]}
 async function callAI(messages,max_tokens=560){let s=state.settings||{};if(s.aiMode==="local"){if(nativeModelInstalled()&&!nativeModelReady())throw Error("The on-device model is still initializing.");if(nativeModelReady()){const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}})}throw Error("Choose Online AI or install and initialize the local model.");}if(!s.apiKey||!s.model)throw Error("Set up Online AI in Settings: add a Gemini API key and save the connection.");const url=(s.apiBase||"https://api.openai.com/v1").replace(/\/$/,"")+"/chat/completions";const compact=s.dataSaver!==false?compactCloudMessages(messages):messages;const outputLimit=s.dataSaver!==false?Math.min(max_tokens,420):Math.min(max_tokens,560);const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},body:JSON.stringify({model:s.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false})});const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!r.ok){const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";const code=err.code||err.status||"";const param=err.param||"";throw Error(`Online AI error ${r.status}${code?` (${code})`:""}${param?` · ${param}`:""}: ${String(detail).slice(0,1000)}`)}return data.choices?.[0]?.message?.content||""}
-function showConnectionReport(rows){const box=$("#connectionReport");if(!box)return;const passed=rows.filter(x=>x.status==="pass").length,failed=rows.filter(x=>x.status==="fail").length,skipped=rows.filter(x=>x.status==="skip").length;box.innerHTML='<div class="test-summary '+(failed?'test-fail':skipped?'test-warn':'test-pass')+'"><b>'+(failed?'Problems found':skipped?'Checks incomplete':'All checks passed')+'</b><span>'+passed+' passed · '+failed+' failed · '+skipped+' skipped</span></div>'+rows.map(x=>'<div class="test-row"><b class="test-'+x.status+'">'+(x.status==="pass"?"✓":x.status==="fail"?"✕":"–")+'</b><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");}
-async function runConnectionDiagnostics(){const button=function showDiagnosticReport(results,heading){
- const box=$("#diagnosticReport");if(!box)return;
- const failed=results.filter(x=>x.status==="fail").length;
- const warnings=results.filter(x=>x.status==="warn").length;
- const passed=results.filter(x=>x.status==="pass").length;
- box.classList.remove("hidden");
- box.innerHTML='<div class="diag-summary '+(failed?'bad':warnings?'warn':'good')+'"><b>'+escapeHTML(heading)+'</b><span>'+passed+' passed · '+warnings+' warnings · '+failed+' failed</span></div>'+
- results.map(x=>'<div class="diag-row"><span class="diag-state '+x.status+'">'+(x.status==="pass"?"PASS":x.status==="warn"?"CHECK":"FAIL")+'</span><div><b>'+escapeHTML(x.name)+'</b><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");
+function showConnectionReport(rows){
+ const box=$("#connectionReport");if(!box)return;
+ const passed=rows.filter(x=>x.status==="pass").length;
+ const failed=rows.filter(x=>x.status==="fail").length;
+ const skipped=rows.filter(x=>x.status==="skip").length;
+ box.innerHTML='<div class="test-summary '+(failed?'test-fail':skipped?'test-warn':'test-pass')+'"><b>'+(failed?'Problems found':skipped?'Checks incomplete':'All checks passed')+'</b><span>'+passed+' passed · '+failed+' failed · '+skipped+' skipped</span></div>'+
+ rows.map(x=>'<div class="test-row"><b class="test-'+x.status+'">'+(x.status==="pass"?"✓":x.status==="fail"?"✕":"–")+'</b><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");
 }
 async function runConnectionDiagnostics(){
- const button=$("#testConnection");if(button)button.disabled=true;
- const results=[];const add=(name,status,detail)=>results.push({name,status,detail:String(detail||"")});
- const started=Date.now();
+ const button=$("#testConnection");
+ if(button){button.disabled=true;button.textContent="Testing…"}
+ const rows=[];const add=(name,status,detail)=>rows.push({name,status,detail:String(detail||"")});
  try{
   const uiOK=!!($("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#settings"));
-  add("App interface",uiOK?"pass":"fail",uiOK?"Chat, settings and message controls are present.":"One or more required app controls are missing.");
+  add("App interface",uiOK?"pass":"fail",uiOK?"Chat, settings and message controls are present.":"Required chat or settings controls are missing.");
   const sample=formatMessageContent('**Narration** "Dialogue" \'Thought\' (Note) [Scene]');
   const formatOK=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="thought"')&&sample.includes('class="sidenote"')&&sample.includes('class="scene-note"');
-  add("Message formatting",formatOK?"pass":"fail",formatOK?"Double-asterisk narration, quoted dialogue, thoughts, side notes and scene notes render distinctly.":"The message formatter failed its internal check.");
-  try{const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const value=localStorage.getItem(key);localStorage.removeItem(key);add("Local storage",value==="ok"?"pass":"fail",value==="ok"?"Local storage can read and write data.":"Storage returned an unexpected value.");}catch(e){add("Local storage","fail",e.message||"Storage is blocked or full.");}
+  add("Message formatting",formatOK?"pass":"fail",formatOK?"Double-asterisk narration, dialogue, thoughts, side notes and scene notes render distinctly.":"The formatter did not pass its internal style test.");
+  try{
+   const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const value=localStorage.getItem(key);localStorage.removeItem(key);
+   add("Local storage",value==="ok"?"pass":"fail",value==="ok"?"App storage read/write test passed.":"Storage returned an unexpected value.");
+  }catch(e){add("Local storage","fail",e.message||"Storage is blocked or full.");}
   const dataOK=!!(state&&Array.isArray(state.messages)&&Array.isArray(state.memories)&&Array.isArray(state.characters)&&state.settings);
-  add("Story data",dataOK?"pass":"fail",dataOK?"Chats, memories, characters and settings are loaded.":"One or more saved-data collections are missing or invalid.");
+  add("Saved story data",dataOK?"pass":"fail",dataOK?"Chat, memory, character and settings structures are loaded.":"One or more saved data collections are missing.");
   const backupOK=typeof exportBackup==="function"&&!!$("#importFile");
-  add("Backup tools",backupOK?"pass":"fail",backupOK?"Backup export and import controls are available.":"A backup function or import control is missing.");
+  add("Backup controls",backupOK?"pass":"fail",backupOK?"Export and import controls are available.":"Backup export or import control is missing.");
   const mode=$("#aiMode")?.value||state.settings.aiMode||"cloud";
   if(mode==="local"){
    let installed=false;try{installed=!!(window.LocalAI&&LocalAI.hasModel())}catch(e){}
-   add("Local model file",installed?"pass":"fail",installed?"Android reports a complete local model file.":"No complete local model file is available.");
+   add("Local model file",installed?"pass":"fail",installed?"Android confirms the local model file is present and complete.":"No complete local model file was found.");
    if(installed){
     const previous=state.settings.aiMode;state.settings.aiMode="local";
-    try{const answer=await callAI([{role:"user",content:"Reply with exactly: Connection successful."}],30);add("Local model inference",answer.trim()?"pass":"fail",answer.trim()?"The local model generated a response.":"The local model returned an empty response.");}
-    catch(e){add("Local model inference","fail",e.message||"Local inference failed.");}
+    try{const answer=await callAI([{role:"user",content:"Reply with exactly: Connection successful."}],30);add("Local model response",answer.trim()?"pass":"fail",answer.trim()?"The on-device model generated a response.":"The on-device model returned an empty response.");}
+    catch(e){add("Local model response","fail",e.message||"On-device inference failed.");}
     finally{state.settings.aiMode=previous;}
-   }else add("Local model inference","warn","Skipped because the model file is not installed.");
+   }else add("Local model response","skip","Skipped because the model file is not installed.");
   }else{
    const base=($("#apiBase")?.value||"").trim().replace(/\/$/,"");
    const key=($("#apiKey")?.value||"").trim();
-   const model=($("#model")?.value||"").trim();
+   const model=$("#model")?.value.trim()||"";
    let endpoint=null;
-   try{endpoint=new URL(base+"/chat/completions");if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("Use an HTTPS API base URL.");add("API address","pass",endpoint.origin+endpoint.pathname);}
-   catch(e){add("API address","fail",e.message||"Enter a valid API base URL.");}
-   add("API key",key?"pass":"fail",key?"An API key is present. Its value is never displayed.":"API key is missing.");
-   add("Model name",model?"pass":"fail",model?"Model name is set: "+model:"Model name is missing.");
+   try{
+    if(!base)throw Error("API base URL is empty.");
+    endpoint=new URL(base+"/chat/completions");
+    if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("API URL must use HTTPS.");
+    add("API endpoint","pass",endpoint.origin+endpoint.pathname);
+   }catch(e){add("API endpoint","fail",e.message||"Invalid API base URL.");}
+   add("API key",key?"pass":"fail",key?"A key is entered; its value is hidden from this report.":"API key is empty.");
+   add("Model name",model?"pass":"fail",model?"Model is set to "+model:"Model name is empty.");
    if(endpoint&&key&&model){
     try{
      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
      let response,raw,data={};
-     try{response=await fetch(endpoint.toString(),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:model,messages:[{role:"user",content:"Reply with exactly: Connection successful."}],max_tokens:30,temperature:0,stream:false}),signal:controller.signal});raw=await response.text();}
-     finally{clearTimeout(timeout);}
+     try{
+      response=await fetch(endpoint.toString(),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:model,messages:[{role:"user",content:"Reply with exactly: Connection successful."}],max_tokens:30,temperature:0,stream:false}),signal:controller.signal});
+      raw=await response.text();
+     }finally{clearTimeout(timeout);}
      try{data=raw?JSON.parse(raw):{}}catch(e){}
-     if(!response.ok){const err=data.error||data;const detail=err.message||err.status||err.code||raw||"Provider returned an empty error response.";add("Provider API","fail","HTTP "+response.status+(err.code?" · "+err.code:"")+(err.param?" · "+err.param:"")+" — "+String(detail).slice(0,700));}
-     else{
+     if(!response.ok){
+      const err=data.error||data;const detail=err.message||err.status||err.code||raw||"Provider returned no error details.";
+      add("Live provider request","fail","HTTP "+response.status+(err.code?" · "+err.code:"")+(err.param?" · "+err.param:"")+" — "+String(detail).slice(0,700));
+     }else{
       const answer=data.choices?.[0]?.message?.content;
-      if(typeof answer==="string"&&answer.trim())add("Provider API","pass","HTTP "+response.status+" · Model accepted the request and returned a response.");
-      else add("Provider API","fail","HTTP "+response.status+" but no choices[0].message.content was returned. This endpoint may not support OpenAI chat-completions format.");
+      if(typeof answer==="string"&&answer.trim())add("Live provider request","pass","HTTP "+response.status+". The selected model accepted the request and returned text.");
+      else add("Live provider request","fail","HTTP "+response.status+", but the response did not contain choices[0].message.content. Check the provider's API compatibility.");
      }
-    }catch(e){add("Provider API","fail",e.name==="AbortError"?"No response within 25 seconds.":(e.message||"Network request failed. Check internet, API permissions, endpoint and WebView network restrictions."));}
-   }else add("Provider API","warn","Skipped until the API address, key and model name are valid.");
+    }catch(e){add("Live provider request","fail",e.name==="AbortError"?"Timed out after 25 seconds.":(e.message||"Network/CORS error. Check internet access, endpoint and provider permissions."));}
+   }else add("Live provider request","skip","Skipped because the endpoint, key or model is missing or invalid.");
   }
  }catch(e){add("Diagnostic runner","fail",e.message||"Unexpected diagnostic error.");}
- const failed=results.some(x=>x.status==="fail"),warnings=results.some(x=>x.status==="warn");
- const elapsed=((Date.now()-started)/1000).toFixed(1);
- showDiagnosticReport(results,(failed?"Problems found":warnings?"Not fully verified":"All checks passed")+" · "+elapsed+"s");
- if(button)button.disabled=false;
+ showConnectionReport(rows);
+ if(button){button.disabled=false;button.textContent="Run full test"}
 }
 $("#testConnection").onclick=runConnectionDiagnostics;
 async function suggestMemories(userText,reply,sourceMessageId){if(state.settings.autoMemory===false)return;try{let prompt=`Review this latest roleplay exchange and suggest ONLY durable new facts worth remembering: established events, relationship changes, new secrets/knowledge, timeline changes, or canon explicitly confirmed by the user. Capture important new canon: who learned what, who was present, promises, injuries, unresolved clues, mission outcomes, changed loyalties, relationship shifts, and consequences. Do not suggest guesses, temporary details, or facts already present in existing memory. Do not invent facts. Return valid JSON only: {"items":[{"category":"Timeline|Relationships|Secrets|Mysteries|Character development|Canon","text":"one concise memory"}]}. If nothing important, return {"items":[]}.\nExisting memory:\n${state.memories.map(m=>m.text).join("\n")}\nUser: ${userText}\nAssistant: ${reply}`;let out=await callAI([{role:"system",content:"You are a precise story continuity archivist. Extract only explicit durable facts. Preserve uncertainty and who knows each secret. Return valid JSON only, no markdown."},{role:"user",content:prompt}],500);if(sourceMessageId&&!state.messages.some(m=>m.id===sourceMessageId))return;let j=JSON.parse(out.replace(/```json|```/g,"").trim());const candidates=(j.items||[]).filter(x=>x.text&&x.category).map(x=>({cat:x.category,text:String(x.text).trim()}));const known=new Set([...state.memories,...(state.pending||[])].map(m=>String(m.text||"").trim().toLowerCase()));const fresh=candidates.filter(x=>x.text&&!known.has(x.text.toLowerCase()));state.pending=[...(state.pending||[]),...fresh.map(x=>({...x,sourceMessageId:sourceMessageId||null}))].slice(0,10);save();renderPending()}catch(e){console.warn("Memory suggestion failed",e)}}
