@@ -143,9 +143,11 @@ function showConnectionReport(rows){
  const box=$("#connectionReport");if(!box)return;
  const passed=rows.filter(x=>x.status==="pass").length;
  const failed=rows.filter(x=>x.status==="fail").length;
+ const warnings=rows.filter(x=>x.status==="warn").length;
  const skipped=rows.filter(x=>x.status==="skip").length;
- box.innerHTML='<div class="test-summary '+(failed?'test-fail':skipped?'test-warn':'test-pass')+'"><b>'+(failed?'Problems found':skipped?'Checks incomplete':'All checks passed')+'</b><span>'+passed+' passed · '+failed+' failed · '+skipped+' skipped</span></div>'+
- rows.map(x=>'<div class="test-row"><b class="test-'+x.status+'">'+(x.status==="pass"?"✓":x.status==="fail"?"✕":"–")+'</b><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");
+ const incomplete=warnings+skipped;
+ box.innerHTML='<div class="test-summary '+(failed?'test-fail':incomplete?'test-warn':'test-pass')+'"><b>'+(failed?'Problems found':incomplete?'Checks incomplete':'All checks passed')+'</b><span>'+passed+' passed · '+warnings+' warnings · '+failed+' failed · '+skipped+' skipped</span></div>'+
+ rows.map(x=>'<div class="test-row"><b class="test-'+(x.status==="skip"?"warn":x.status)+'">'+(x.status==="pass"?"✓":x.status==="fail"?"✕":"–")+'</b><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");
 }
 async function runConnectionDiagnostics(){
  const button=$("#testConnection");
@@ -166,6 +168,8 @@ async function runConnectionDiagnostics(){
   add("Saved story data",dataOK?"pass":"fail",dataOK?"Chat, memory, character and settings structures are loaded.":"One or more saved data collections are missing.");
   const backupOK=typeof exportBackup==="function"&&!!$("#importFile");
   add("Backup controls",backupOK?"pass":"fail",backupOK?"Export and import controls are available.":"Backup export or import control is missing.");
+  const nativePicker=!!(window.LocalAI&&typeof LocalAI.chooseBackup==="function");
+  add("Android backup picker",nativePicker?"pass":"skip",nativePicker?"Native Android document picker is connected.":"Not running inside the Android app; browser file picker will be used.");
   try{
    const snapshot={...state,settings:{...state.settings}};
    delete snapshot.settings.apiKey;
