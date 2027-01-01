@@ -1,10 +1,12 @@
 <!doctype html>
+<!-- Justice League Build 28 · Natural novel-style roleplay formatting -->
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10131d"><meta name="description" content="Your private multi-role Justice League story universe.">
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
 <title>Justice League · Private Universe</title>
+<!-- Build 28: diagnostics, formatting, backup compatibility and metadata -->
 </head>
 <body>
 <div class="app">
@@ -19,7 +21,7 @@
     <section id="chat" class="panel active">
       <div class="notice" id="setupNotice">Connect an AI model in <b>Settings</b> to start roleplaying. Your story and memories are saved on this device.</div>
       <div class="chathead"><div><b>Justice League · Multi-role</b><small id="status">AI not connected</small></div><div class="chat-actions"><button class="smallbtn" id="continueStory">Continue</button><button class="smallbtn" id="clearChat">＋ New scene</button></div></div>
-      <div class="chat-tools"><input id="messageSearch" class="message-search" placeholder="Search this conversation…" aria-label="Search messages"></div><div id="syntaxToolbar" class="syntax-toolbar"><button type="button" data-format data-prefix="**" data-suffix="**">Action **</button><button type="button" data-format data-prefix="&quot;" data-suffix="&quot;">Dialogue &quot;</button><button type="button" data-format data-prefix="&#39;" data-suffix="&#39;">Thought &#39;</button><button type="button" data-format data-prefix="(" data-suffix=")">Side note ( )</button><button type="button" data-format data-prefix="[" data-suffix="]">Scene [ ]</button></div><div id="messages" class="messages"><div class="welcome"><div class="orb">JL</div><h2>Your universe awaits.</h2><p>The League already exists. The world continues even when Batwoman is absent. The League's opening scene will begin automatically when the local AI is ready.</p></div></div>
+      <div class="chat-tools"><input id="messageSearch" class="message-search" placeholder="Search this conversation…" aria-label="Search messages"></div><div id="syntaxToolbar" class="syntax-toolbar"><button type="button" data-format data-prefix="**" data-suffix="**">Narration **</button><button type="button" data-format data-prefix="&quot;" data-suffix="&quot;">Dialogue &quot;</button><button type="button" data-format data-prefix="&#39;" data-suffix="&#39;">Thought &#39;</button><button type="button" data-format data-prefix="(" data-suffix=")">Side note ( )</button><button type="button" data-format data-prefix="[" data-suffix="]">Scene [ ]</button></div><div id="messages" class="messages"><div class="welcome"><div class="orb">JL</div><h2>Your universe awaits.</h2><p>The League already exists. The world continues even when Batwoman is absent. The League's opening scene will begin automatically when the local AI is ready.</p></div></div>
       <div id="pendingBox" class="pending hidden"></div>
       <form id="chatForm" class="composer"><textarea id="userInput" rows="1" placeholder="Write as Batwoman…" autocomplete="off"></textarea><button id="sendBtn" type="submit">➤</button></form>
       <div class="footnote">You control Batwoman. The world moves independently. Use each message’s controls to edit, regenerate, or rewind.</div>
@@ -38,7 +40,7 @@
       <div class="sectionhead"><div><div class="eyebrow">ROLEPLAY TOOLKIT</div><h2>Guide & Features</h2><p>Learn the message formats and manage your story tools.</p></div></div>
       <div class="card syntax-guide" id="syntaxGuide">
         <h3>Roleplay syntax guide</h3>
-        <p><code>**...**</code> <b>Action:</b> describe movement or events. Example: <code>**She opens the door.**</code></p>
+        <p><code>*...*</code> <b>Narration:</b> describe actions, expressions, and atmosphere in flowing novel-style prose. Example: <code>*She opens the door, her expression unreadable.*</code></p>
         <p><code>"..."</code> <b>Dialogue:</b> words spoken aloud. Example: <code>"I'm here."</code></p>
         <p><code>'...'</code> <b>Thought:</b> private inner thoughts. Example: <code>'Something feels wrong.'</code></p>
         <p><code>(...)</code> <b>Side note / OOC:</b> instructions or context outside the story. Example: <code>(Make the next scene quieter.)</code></p>
@@ -52,23 +54,23 @@
     <section id="settings" class="panel">
       <div class="sectionhead"><div><div class="eyebrow">PRIVATE CONFIGURATION</div><h2>AI connection</h2><p>Connect an OpenAI-compatible chat API.</p></div></div>
       <div class="card">
-        <h3>On-device AI · Gemma 3 1B</h3>
+        <h3>On-device AI · Gemma 4 E2B</h3>
         <p class="hint">Run the story model directly on your phone. No API key is needed after the model is imported.</p>
         <p><b id="localModelStatus">Checking model…</b></p>
         <div class="row"><button class="primary" id="openModelPage">Get model</button><button class="secondary" id="chooseModel">Import model</button></div>
-        <p class="hint">Import the file <b>gemma3-1b-it-int4.litertlm</b> (approximately 557 MB). Keep the downloaded file until the import completes.</p>
+        <p class="hint">Download and import <b>gemma-4-E2B-it.litertlm</b> (approximately 2.48 GB). Choose the CPU file, not the GPU variant. Keep at least 6 GB free and leave the download file in place until import finishes. The previous Gemma 3 model file is preserved.</p>
       </div>
       <div class="card">
-        <label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
+        <h3>AI mode</h3><label>Choose engine<select id="aiMode"><option value="cloud" selected>Online AI (recommended)</option><option value="local">On-device AI</option></select></label><label class="check"><input type="checkbox" id="dataSaver" checked> Data Saver — send compact story context</label><p class="hint">Online AI takes priority when selected, even if a local model is installed. Data Saver limits context and reply size and skips automatic background memory-extraction requests.</p><h3>Quick setup · Google Gemini</h3><p class="hint">Use Gemini Flash-Lite. Create an API key in Google AI Studio, then apply this preset.</p><div class="row"><button class="secondary" id="geminiPreset">Use Gemini Flash-Lite</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get API key</a></div><label>API base URL<input id="apiBase" placeholder="https://api.openai.com/v1"></label>
         <label>API key<input id="apiKey" type="password" placeholder="Paste your API key"></label>
         <label>Model name<input id="model" placeholder="Enter the model name from your provider"></label>
-        <div class="row"><button class="primary" id="saveSettings">Save connection</button><button class="secondary" id="testConnection">Test</button></div>
+        <div class="row"><button class="primary" id="saveSettings">Save connection</button><button class="secondary" id="testConnection" type="button">Run full test</button></div><div id="connectionReport" class="connection-report" aria-live="polite"><p class="hint">Run the full test to check your app, local storage, formatting, and live AI connection. Your API key will never be displayed.</p></div>
         <p class="hint">Your key is stored in this browser on this device. Messages are sent to the AI provider you choose. This is not included with a ChatGPT subscription; API usage may cost money. Do not use a key on a shared device.</p>
       </div>
       <div class="card">
         <h3>Memory behavior</h3>
-        <label class="check"><input type="checkbox" id="autoMemory" checked> Suggest new memories after replies</label>
-        <label class="check"><input type="checkbox" id="includeMemory" checked> Include saved memories in roleplay context</label>
+        <label class="check"><input type="checkbox" id="autoMemory" checked> Suggest continuity memories after replies</label>
+        <label class="check"><input type="checkbox" id="includeMemory" checked> Use saved memories and character archive in every reply</label>
         <label>Maximum recent messages in context<select id="historyLimit"><option>12</option><option selected>24</option><option>40</option><option>60</option></select></label>
       </div>
       <div class="card feature-controls">
@@ -79,6 +81,7 @@
         <label class="check"><input type="checkbox" id="feature_editMessages" checked> Edit messages</label>
         <label class="check"><input type="checkbox" id="feature_regenerateReplies" checked> Regenerate AI replies</label>
         <label class="check"><input type="checkbox" id="feature_rewindMessages" checked> Rewind chat</label>
+        <label class="check"><input type="checkbox" id="feature_realismRewrite" checked> Rewrite implausible AI scenes</label>
         <label class="check"><input type="checkbox" id="feature_bookmarkMessages" checked> Save favourite moments</label>
         <label class="check"><input type="checkbox" id="feature_searchMessages" checked> Search conversation</label>
         <label class="check"><input type="checkbox" id="feature_branchConversations" checked> Alternate story branches</label>
@@ -91,7 +94,7 @@
         <input id="importFile" type="file" accept="application/json" hidden>
       </div>
       <div class="card">
-        <h3>About this build</h3><p class="hint">Private Android build · Version 1.3.3 · Build 9.</p>
+        <h3>About this build</h3><p class="hint">Private Android build · Version 1.4.12 · Build 28. Your chats and memories stay on this device. Local Gemma replies work offline after the model is imported; API replies use your configured provider.</p>
       </div>
     </section>
   </main>
