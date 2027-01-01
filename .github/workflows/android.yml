@@ -1,5 +1,5 @@
 name: Justice League Android APK
-# Build 28: diagnostics, safe backups, strict formatting and cache refresh.
+# Build 29: native Gemini API, safe backups, diagnostics and cache refresh.
 
 on:
   push:
@@ -30,11 +30,13 @@ jobs:
           grep -q 'runConnectionDiagnostics' android/app/src/main/assets/app.js
           grep -q 'id="connectionReport"' android/app/src/main/assets/index.html
           grep -q "versionCode 28" android/app/build.gradle
-          grep -q "Version 1.4.12 · Build 28" android/app/src/main/assets/index.html
+          grep -q "Version 1.4.13 · Build 29" android/app/src/main/assets/index.html
           grep -q "Backup data integrity" android/app/src/main/assets/app.js
+          grep -q "generateContent" android/app/src/main/assets/app.js
+          grep -q "x-goog-api-key" android/app/src/main/assets/app.js
           grep -q "fun chooseBackup()" android/app/src/main/java/com/shams/justiceleague/MainActivity.kt
           grep -q "requestCode == 4319" android/app/src/main/java/com/shams/justiceleague/MainActivity.kt
-          grep -q "jl-private-v2" android/app/src/main/assets/sw.js
+          grep -q "jl-private-v3" android/app/src/main/assets/sw.js
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
