@@ -194,12 +194,26 @@ async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{
   headers.Authorization="Bearer "+settings.apiKey;
   body={model:settings.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false};
  }
- const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal});
- const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){}
+ let response,raw="",data={},retryCount=0;
+ for(let attempt=0;attempt<3;attempt++){
+  response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal});
+  raw=await response.text();data={};try{data=raw?JSON.parse(raw):{}}catch(e){}
+  if(response.ok)break;
+  if(![429,500,502,503,504].includes(response.status)||attempt===2)break;
+  retryCount++;
+  const waitMs=(1000*Math.pow(2,attempt))+Math.floor(Math.random()*300);
+  await new Promise((resolve,reject)=>{
+   if(signal?.aborted)return reject(new DOMException("The request was aborted.","AbortError"));
+   const timer=setTimeout(done,waitMs);
+   function done(){signal?.removeEventListener("abort",abort);resolve()}
+   function abort(){clearTimeout(timer);signal?.removeEventListener("abort",abort);reject(new DOMException("The request was aborted.","AbortError"))}
+   signal?.addEventListener("abort",abort,{once:true});
+  });
+ }
  if(!response.ok){
   const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";
   const code=err.code||err.status||"";const param=err.param||"";
-  throw Error("Online AI error "+response.status+(code?" ("+code+")":"")+(param?" · "+param:"")+": "+String(detail).slice(0,1000));
+  throw Error("Online AI error "+response.status+(code?" ("+code+")":"")+(param?" · "+param:"")+(retryCount?" after "+(retryCount+1)+" attempts":"")+": "+String(detail).slice(0,1000));
  }
  let content;
  if(isGemini)content=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
