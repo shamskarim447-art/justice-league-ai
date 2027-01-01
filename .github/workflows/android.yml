@@ -29,7 +29,7 @@ jobs:
           cmp sw.js android/app/src/main/assets/sw.js
           grep -q 'runConnectionDiagnostics' android/app/src/main/assets/app.js
           grep -q 'id="connectionReport"' android/app/src/main/assets/index.html
-          grep -q "versionCode 28" android/app/build.gradle
+          grep -q "versionCode 29" android/app/build.gradle
           grep -q "Version 1.4.13 · Build 29" android/app/src/main/assets/index.html
           grep -q "Backup data integrity" android/app/src/main/assets/app.js
           grep -q "generateContent" android/app/src/main/assets/app.js
