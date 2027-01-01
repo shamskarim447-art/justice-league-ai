@@ -1,5 +1,5 @@
 const CACHE_NAME = "jl-private-v2";
-const CORE_ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest"];
+const CORE_ASSETS = ["./index.html", "./style.css", "./app.js", "./manifest.webmanifest"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
