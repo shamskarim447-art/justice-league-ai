@@ -92,7 +92,7 @@ MANDATORY ROLEPLAY STYLE: Write in natural, polished novel-style prose. EVERY pi
 
 function context(){const fullChars=state.characters.map(c=>c.name+" ("+c.hero+", "+c.country+"): "+c.bio).join("\n\n");const fullMem=state.settings.includeMemory===false?"":state.memories.map(m=>"["+m.cat+(m.pinned?" · PINNED":"")+"] "+m.text).join("\n");const pending=state.settings.includeMemory===false?"":(state.pending||[]).map(m=>"[UNCONFIRMED SUGGESTION — never assume true] "+m.text).join("\n");return systemPrompt()+"\n\nCOMPLETE EDITABLE CHARACTER ARCHIVE (authoritative):\n"+fullChars+"\n\nSAVED STORY MEMORY — preserve these facts across scenes (authoritative):\n"+fullMem+"\n\nUNCONFIRMED MEMORY SUGGESTIONS (never treat as canon):\n"+pending;}
 function settingsLoad(){refreshLocalModel();let s=state.settings;["syntaxToolbar","syntaxGuide","editMessages","regenerateReplies","rewindMessages","realismRewrite","bookmarkMessages","searchMessages","branchConversations","autonomousNarration"].forEach(k=>{let el=$("#feature_"+k);if(el)el.checked=s[k]!==false});$("#apiBase").value=s.apiBase||"https://api.openai.com/v1";$("#apiKey").value=s.apiKey||"";$("#model").value=s.model||"";$("#aiMode").value=s.aiMode||"cloud";$("#dataSaver").checked=s.dataSaver!==false;$("#autoMemory").checked=s.autoMemory===true;$("#includeMemory").checked=s.includeMemory!==false;$("#historyLimit").value=String(s.historyLimit||12);const localReady=nativeModelReady();$("#status").textContent=localReady?"Local AI ready · Offline":s.apiKey&&s.model?"AI connection configured":"AI not connected";updateMemoryCount();$("#setupNotice").classList.toggle("hidden",localReady||!!(s.apiKey&&s.model));$("#syntaxToolbar")?.classList.toggle("hidden",!featureOn("syntaxToolbar"));$("#syntaxGuide")?.classList.toggle("hidden",!featureOn("syntaxGuide"));$("#messageSearch")?.classList.toggle("hidden",!featureOn("searchMessages"));if($("#branchList")?.parentElement)$("#branchList").parentElement.classList.toggle("hidden",!featureOn("branchConversations"))}
-$("#geminiPreset")?.addEventListener("click",()=>{$("#apiBase").value="https://generativelanguage.googleapis.com/v1beta/openai";$("#model").value="gemini-3.5-flash-lite";$("#aiMode").value="cloud";$("#dataSaver").checked=true;toast("Gemini Flash-Lite preset filled. Add your API key and save.")});
+$("#geminiPreset")?.addEventListener("click",()=>{$("#apiBase").value="https://generativelanguage.googleapis.com/v1beta";$("#model").value="gemini-3.5-flash-lite";$("#aiMode").value="cloud";$("#dataSaver").checked=true;toast("Gemini native API preset filled. Add your API key and save.")});
 $("#saveSettings").onclick=()=>{state.settings={...state.settings,apiBase:$("#apiBase").value.trim().replace(/\/$/,""),apiKey:$("#apiKey").value.trim(),model:$("#model").value.trim(),aiMode:$("#aiMode").value,dataSaver:$("#dataSaver").checked,autoMemory:$("#autoMemory").checked,includeMemory:$("#includeMemory").checked,historyLimit:Number($("#historyLimit").value),...Object.fromEntries(["syntaxToolbar","syntaxGuide","editMessages","regenerateReplies","rewindMessages","bookmarkMessages","searchMessages","branchConversations","autonomousNarration"].map(k=>[k,$("#feature_"+k)?.checked!==false]))};save();settingsLoad();renderMessages();toast("Settings saved on this device.")};
 const nativeRequests=new Map();
 let nativeRequestSequence=0;
@@ -165,7 +165,60 @@ function cleanGeneratedReply(value){
  return s;
 }
 function compactCloudMessages(messages){const src=Array.isArray(messages)?messages:[];if(!src.length)return src;const rawSystem=String(src[0]?.content||"");const system=rawSystem.length>7200?rawSystem.slice(0,4200)+"\n[Middle context compressed for data saving]\n"+rawSystem.slice(-3000):rawSystem;const rest=src.slice(1);const picked=[];let budget=state.settings.dataSaver!==false?4200:9000;const count=state.settings.dataSaver!==false?6:12;for(let i=rest.length-1;i>=0&&budget>0&&picked.length<count;i--){const m=rest[i];let content=String(m.content||"");content=content.slice(-Math.min(state.settings.dataSaver!==false?900:1800,budget));if(content){picked.unshift({role:m.role==="assistant"?"assistant":"user",content});budget-=content.length}}return [{role:"system",content:system},...picked]}
-async function callAI(messages,max_tokens=560){let s=state.settings||{};if(s.aiMode==="local"){if(nativeModelInstalled()&&!nativeModelReady())throw Error("The on-device model is still initializing.");if(nativeModelReady()){const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}})}throw Error("Choose Online AI or install and initialize the local model.");}if(!s.apiKey||!s.model)throw Error("Set up Online AI in Settings: add a Gemini API key and save the connection.");const url=(s.apiBase||"https://api.openai.com/v1").replace(/\/$/,"")+"/chat/completions";const compact=s.dataSaver!==false?compactCloudMessages(messages):messages;const outputLimit=s.dataSaver!==false?Math.min(max_tokens,420):Math.min(max_tokens,560);const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},body:JSON.stringify({model:s.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false})});const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!r.ok){const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";const code=err.code||err.status||"";const param=err.param||"";throw Error(`Online AI error ${r.status}${code?` (${code})`:""}${param?` · ${param}`:""}: ${String(detail).slice(0,1000)}`)}const content=data.choices?.[0]?.message?.content;if(typeof content!=="string"||!content.trim())throw Error(`Online AI error ${r.status}: provider returned no text in choices[0].message.content.`);return content}
+async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{}){
+ if(!settings.apiKey||!settings.model)throw Error("Set up Online AI in Settings: add an API key and save the connection.");
+ const compact=settings.dataSaver!==false?compactCloudMessages(messages):messages;
+ const outputLimit=settings.dataSaver!==false?Math.min(max_tokens,420):Math.min(max_tokens,560);
+ let base=(settings.apiBase||"https://api.openai.com/v1").trim().replace(/\/+$/,"");
+ let endpoint;
+ try{endpoint=new URL(base)}catch(e){throw Error("The API base URL is invalid: "+e.message)}
+ if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("The API endpoint must use HTTPS.");
+ const isGemini=endpoint.hostname==="generativelanguage.googleapis.com";
+ let url,body,headers={"Content-Type":"application/json"};
+ if(isGemini){
+  const apiRoot=base.replace(/\/openai$/,"");
+  const systemText=compact.filter(m=>m.role==="system").map(m=>String(m.content||"")).filter(Boolean).join("\n\n");
+  const rawContents=compact.filter(m=>m.role!=="system"&&String(m.content||"").trim()).map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:String(m.content)}]}));
+  const contents=[];
+  for(const item of rawContents){
+   const last=contents[contents.length-1];
+   if(last&&last.role===item.role)last.parts.push(...item.parts);else contents.push(item);
+  }
+  if(!contents.length)throw Error("No user or assistant messages were available to send to Gemini.");
+  url=apiRoot+"/models/"+encodeURIComponent(settings.model)+":generateContent";
+  headers["x-goog-api-key"]=settings.apiKey;
+  body={contents,generationConfig:{maxOutputTokens:outputLimit,temperature:0.85}};
+  if(systemText)body.systemInstruction={parts:[{text:systemText}]};
+ }else{
+  url=base+"/chat/completions";
+  headers.Authorization="Bearer "+settings.apiKey;
+  body={model:settings.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false};
+ }
+ const response=await fetch(url,{method:"POST",headers,body:JSON.stringify(body)});
+ const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch(e){}
+ if(!response.ok){
+  const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";
+  const code=err.code||err.status||"";const param=err.param||"";
+  throw Error("Online AI error "+response.status+(code?" ("+code+")":"")+(param?" · "+param:"")+": "+String(detail).slice(0,1000));
+ }
+ let content;
+ if(isGemini)content=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+ else content=data.choices?.[0]?.message?.content;
+ if(typeof content!=="string"||!content.trim())throw Error("Online AI error "+response.status+": provider returned no text. Check model access and the provider response format.");
+ return content;
+}
+async function callAI(messages,max_tokens=560){
+ let s=state.settings||{};
+ if(s.aiMode==="local"){
+  if(nativeModelInstalled()&&!nativeModelReady())throw Error("The on-device model is still initializing.");
+  if(nativeModelReady()){
+   const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);
+   return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}});
+  }
+  throw Error("Choose Online AI or install and initialize the local model.");
+ }
+ return requestCloudAI(messages,max_tokens,s);
+}
 function showConnectionReport(rows){
  const box=$("#connectionReport");if(!box)return;
  const passed=rows.filter(x=>x.status==="pass").length;
@@ -224,7 +277,7 @@ async function runConnectionDiagnostics(){
    let endpoint=null;
    try{
     if(!base)throw Error("API base URL is empty.");
-    endpoint=new URL(base+"/chat/completions");
+    endpoint=new URL(base+(new URL(base).hostname==="generativelanguage.googleapis.com"?"/models/"+encodeURIComponent(($("#model")?.value||"").trim())+":generateContent":"/chat/completions"));
     if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("API URL must use HTTPS.");
     add("API endpoint","pass",endpoint.origin+endpoint.pathname);
    }catch(e){add("API endpoint","fail",e.message||"Invalid API base URL.");}
@@ -235,20 +288,15 @@ async function runConnectionDiagnostics(){
    if(endpoint&&key&&model){
     try{
      const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
-     let response,raw,data={};
+     let answer;
      try{
-      response=await fetch(endpoint.toString(),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:model,messages:[{role:"user",content:"Reply with exactly: Connection successful."}],max_tokens:30,temperature:0,stream:false}),signal:controller.signal});
-      raw=await response.text();
+      answer=await Promise.race([
+       requestCloudAI([{role:"user",content:"Reply with exactly: Connection successful."}],30,{...state.settings,apiBase:base,apiKey:key,model,dataSaver:true}),
+       new Promise((_,reject)=>controller.signal.addEventListener("abort",()=>reject(new DOMException("Timed out after 25 seconds.","AbortError")),{once:true}))
+      ]);
      }finally{clearTimeout(timeout);}
-     try{data=raw?JSON.parse(raw):{}}catch(e){}
-     if(!response.ok){
-      const err=data.error||data;const detail=err.message||err.status||err.code||raw||"Provider returned no error details.";
-      add("Live provider request","fail","HTTP "+response.status+(err.code?" · "+err.code:"")+(err.param?" · "+err.param:"")+" — "+String(detail).slice(0,700));
-     }else{
-      const answer=data.choices?.[0]?.message?.content;
-      if(typeof answer==="string"&&answer.trim())add("Live provider request","pass","HTTP "+response.status+". The selected model accepted the request and returned text.");
-      else add("Live provider request","fail","HTTP "+response.status+", but the response did not contain choices[0].message.content. Check the provider's API compatibility.");
-     }
+     if(typeof answer==="string"&&answer.trim())add("Live provider request","pass","The selected model accepted a real test prompt and returned text using the same request path as chat.");
+     else add("Live provider request","fail","The provider returned an empty response.");
     }catch(e){add("Live provider request","fail",e.name==="AbortError"?"Timed out after 25 seconds.":(e.message||"Network/CORS error. Check internet access, endpoint and provider permissions."));}
    }else add("Live provider request","skip","Skipped because the endpoint, key or model is missing or invalid.");
   }
