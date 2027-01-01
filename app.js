@@ -271,13 +271,16 @@ async function runConnectionDiagnostics(){
     finally{state.settings.aiMode=previous;}
    }else add("Local model response","skip","Skipped because the model file is not installed.");
   }else{
-   const base=($("#apiBase")?.value||"").trim().replace(/\/$/,"");
+   const base=($("#apiBase")?.value||"").trim().replace(/\/+$/,"");
    const key=($("#apiKey")?.value||"").trim();
    const model=$("#model")?.value.trim()||"";
    let endpoint=null;
    try{
     if(!base)throw Error("API base URL is empty.");
-    endpoint=new URL(base+(new URL(base).hostname==="generativelanguage.googleapis.com"?"/models/"+encodeURIComponent(($("#model")?.value||"").trim())+":generateContent":"/chat/completions"));
+    const parsedBase=new URL(base);
+    const gemini=parsedBase.hostname==="generativelanguage.googleapis.com";
+    const apiRoot=gemini?base.replace(/\/openai$/,""):base;
+    endpoint=new URL(gemini?apiRoot+"/models/"+encodeURIComponent(model)+":generateContent":apiRoot+"/chat/completions");
     if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("API URL must use HTTPS.");
     add("API endpoint","pass",endpoint.origin+endpoint.pathname);
    }catch(e){add("API endpoint","fail",e.message||"Invalid API base URL.");}
@@ -291,7 +294,7 @@ async function runConnectionDiagnostics(){
      let answer;
      try{
       answer=await Promise.race([
-       requestCloudAI([{role:"user",content:"Reply with exactly: Connection successful."}],30,{...state.settings,apiBase:base,apiKey:key,model,dataSaver:true},controller.signal),
+       requestCloudAI([{role:"system",content:"You are a connection test. Follow the user's instruction exactly."},{role:"user",content:"Reply with exactly: Connection successful."}],30,{...state.settings,apiBase:base,apiKey:key,model,dataSaver:true},controller.signal),
        new Promise((_,reject)=>controller.signal.addEventListener("abort",()=>reject(new DOMException("Timed out after 25 seconds.","AbortError")),{once:true}))
       ]);
      }finally{clearTimeout(timeout);}
