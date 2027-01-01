@@ -152,7 +152,7 @@ async function runConnectionDiagnostics(){
  if(button){button.disabled=true;button.textContent="Testing…"}
  const rows=[];const add=(name,status,detail)=>rows.push({name,status,detail:String(detail||"")});
  try{
-  const uiOK=!!($("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#settings"));
+  const uiOK=!!($("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#settings")&&typeof $("#chatForm").onsubmit==="function");
   add("App interface",uiOK?"pass":"fail",uiOK?"Chat, settings and message controls are present.":"Required chat or settings controls are missing.");
   const sample=formatMessageContent('**Narration** "Dialogue" \'Thought\' (Note) [Scene]');
   const formatOK=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="thought"')&&sample.includes('class="sidenote"')&&sample.includes('class="scene-note"');
@@ -165,6 +165,13 @@ async function runConnectionDiagnostics(){
   add("Saved story data",dataOK?"pass":"fail",dataOK?"Chat, memory, character and settings structures are loaded.":"One or more saved data collections are missing.");
   const backupOK=typeof exportBackup==="function"&&!!$("#importFile");
   add("Backup controls",backupOK?"pass":"fail",backupOK?"Export and import controls are available.":"Backup export or import control is missing.");
+  try{
+   const snapshot={...state,settings:{...state.settings}};
+   delete snapshot.settings.apiKey;
+   const restored=JSON.parse(JSON.stringify(snapshot));
+   const backupValid=Array.isArray(restored.messages)&&Array.isArray(restored.memories)&&Array.isArray(restored.characters);
+   add("Backup data integrity",backupValid?"pass":"fail",backupValid?"Current chats, memories and characters serialize and validate; API key is excluded.":"Backup data is missing required collections.");
+  }catch(e){add("Backup data integrity","fail",e.message||"Saved data could not be serialized.");}
   const mode=$("#aiMode")?.value||state.settings.aiMode||"cloud";
   if(mode==="local"){
    let installed=false;try{installed=!!(window.LocalAI&&LocalAI.hasModel())}catch(e){}
