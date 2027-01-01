@@ -38,7 +38,24 @@ function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function tab(name){$$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));$$(".panel").forEach(p=>p.classList.toggle("active",p.id===name));if(name==="memory")renderMemories();if(name==="cast")renderCharacters()}
 $$(".tab").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function featureOn(name){return state.settings[name]!==false}
-function formatMessageContent(value,isAssistant=false){const source=String(value??"");const pattern=/(\*\*[\s\S]+?\*\*|"[^"\n]*"|'[^'\n]+'|\([^\n)]*\)|\[[^\n\]]*\])/g;let html="",last=0,match;while((match=pattern.exec(source))){const plain=source.slice(last,match.index);html+=plain?(isAssistant?'<span class="narration">'+escapeHTML(plain)+'</span>':escapeHTML(plain)):"";const token=match[0];if(token.startsWith("**"))html+='<span class="narration strong">'+escapeHTML(token.slice(2,-2))+'</span>';else if(token.startsWith('"'))html+='<span class="dialogue">'+escapeHTML(token)+'</span>';else if(token.startsWith("(")||token.startsWith("["))html+='<span class="side-note">'+escapeHTML(token)+'</span>';else html+='<span class="thought">'+escapeHTML(token)+'</span>';last=pattern.lastIndex;}const tail=source.slice(last);html+=tail?(isAssistant?'<span class="narration">'+escapeHTML(tail)+'</span>':escapeHTML(tail)):"";return html;}
+function formatMessageContent(value){
+ const source=String(value??"");
+ const pattern=/(\*\*[\s\S]+?\*\*|"[^"\n]*"|'[^'\n]*'|\([^\)\n]*\)|\[[^\]\n]*\])/g;
+ let html="",last=0,match;
+ const narration=text=>'<span class="narration strong">'+escapeHTML(text)+'</span>';
+ while((match=pattern.exec(source))){
+  if(match.index>last)html+=narration(source.slice(last,match.index));
+  const token=match[0];
+  if(token.startsWith("**"))html+='<span class="narration strong">'+escapeHTML(token.slice(2,-2))+'</span>';
+  else if(token.startsWith('"'))html+='<span class="dialogue">'+escapeHTML(token)+'</span>';
+  else if(token.startsWith("'"))html+='<span class="thought">'+escapeHTML(token)+'</span>';
+  else if(token.startsWith("("))html+='<span class="sidenote">'+escapeHTML(token)+'</span>';
+  else html+='<span class="scene-note">'+escapeHTML(token)+'</span>';
+  last=pattern.lastIndex;
+ }
+ if(last<source.length)html+=narration(source.slice(last));
+ return html;
+}
 function renderMessages(){let box=$("#messages");let search=$("#messageSearch");let q=search?search.value.trim().toLowerCase():"";if(!state.messages.length){box.innerHTML='<div class="welcome"><div class="orb">JL</div><h2>Your universe awaits.</h2><p>The League already exists. The world continues even when Batwoman is absent. Write your first message whenever you are ready.</p></div>';return}let rows=state.messages.map((m,i)=>({m,i})).filter(x=>!q||(x.m.content||"").toLowerCase().includes(q)||(x.m.speaker||"").toLowerCase().includes(q));box.innerHTML=rows.map(({m,i})=>'<div id="message-'+i+'" class="msg '+(m.role==="user"?"user":"ai")+'">'+(m.role==="assistant"?'<div class="speaker">'+escapeHTML(m.speaker||"JUSTICE LEAGUE")+'</div>':'')+'<div class="msgcontent">'+formatMessageContent(m.content,m.role==="assistant")+'</div><div class="msgtools">'+(featureOn("editMessages")?'<button data-action="edit" data-index="'+i+'">Edit</button>':'')+(m.role==="assistant"&&featureOn("regenerateReplies")?'<button data-action="regen" data-index="'+i+'">Regenerate</button>':'')+(m.role==="assistant"&&featureOn("realismRewrite")?'<button data-action="realism" data-index="'+i+'">Rewrite realistically</button>':'')+(featureOn("rewindMessages")?'<button data-action="rewind" data-index="'+i+'">Rewind</button>':'')+(featureOn("bookmarkMessages")?'<button data-action="bookmark" data-index="'+i+'">'+(m.bookmarked?"★ Saved":"☆ Save moment")+'</button>':'')+(featureOn("branchConversations")?'<button data-action="branch" data-index="'+i+'">Branch here</button>':'')+'</div></div>').join("")||'<p class="hint">No matching messages.</p>';if(!q)box.scrollTop=box.scrollHeight}
 function renderBookmarks(){let el=$("#bookmarkList");if(!el)return;let saved=state.messages.map((m,i)=>({m,i})).filter(x=>x.m.bookmarked);el.innerHTML=saved.map(x=>'<article class="memoryitem"><div class="meta">Saved moment · Message '+(x.i+1)+'</div><p>'+escapeHTML((x.m.content||"").slice(0,260))+'</p><div class="actions"><button class="secondary" onclick="jumpToMessage('+x.i+')">Open in chat</button><button class="danger" onclick="removeBookmark('+x.i+')">Unsave</button></div></article>').join("")||'<p class="hint">No saved moments yet. Use ☆ Save moment on a message.</p>'}
 function jumpToMessage(i){tab("chat");setTimeout(()=>$("#message-"+i)?.scrollIntoView({behavior:"smooth",block:"center"}),80)}
@@ -89,7 +106,7 @@ function compactNativeMessages(messages){
  const archiveMark="COMPLETE EDITABLE CHARACTER ARCHIVE (authoritative):\n";
  const memoryMark="SAVED STORY MEMORY — preserve these facts across scenes (authoritative):\n";
  const pendingMark="UNCONFIRMED MEMORY SUGGESTIONS (never treat as canon):\n";
- let system="You narrate the user's established alternate DC / Justice League reality, NOT a new universe. The setting is DC: Gotham, the Justice League, and its established characters, places, relationships and events. Never introduce unrelated planets, republics, towers, factions, original universes or new premises unless the user explicitly asks. Batwoman is Shams and is controlled ONLY by the user: never write her actions, dialogue, thoughts, feelings, decisions, or address her as 'you'; never assign her a role or assume she is present. Continue only from the latest established scene and supplied canon. If a detail is unknown, do not invent a major fact; continue conservatively. Write natural novel prose with narration/actions in single asterisks and spoken dialogue in double quotation marks. No labels, repeated sentences or phrases, recaps, or meta-instructions. Keep replies focused and coherent.\n";
+ let system="You narrate the user's established alternate DC / Justice League reality, NOT a new universe. The setting is DC: Gotham, the Justice League, and its established characters, places, relationships and events. Never introduce unrelated planets, republics, towers, factions, original universes or new premises unless the user explicitly asks. Batwoman is Shams and is controlled ONLY by the user: never write her actions, dialogue, thoughts, feelings, decisions, or address her as 'you'; never assign her a role or assume she is present. Continue only from the latest established scene and supplied canon. If a detail is unknown, do not invent a major fact; continue conservatively. STRICT FORMAT: every narration/action/event sentence MUST be wrapped in double asterisks **like this**. Spoken dialogue must be in double quotation marks. Thoughts may use single quotes; side notes parentheses; scene transitions square brackets. Never use single asterisks for narration or leave narration unformatted. No labels, repeated sentences or phrases, recaps, or meta-instructions. Keep replies focused and coherent.\n";
  if(raw.includes(archiveMark)&&raw.includes(memoryMark)){
   const a=raw.indexOf(archiveMark)+archiveMark.length,m=raw.indexOf(memoryMark),p=raw.indexOf(pendingMark);
   const archive=raw.slice(a,m),memory=raw.slice(m+memoryMark.length,p>=0?p:raw.length);
@@ -123,15 +140,71 @@ function cleanGeneratedReply(value){
 function compactCloudMessages(messages){const src=Array.isArray(messages)?messages:[];if(!src.length)return src;const rawSystem=String(src[0]?.content||"");const system=rawSystem.length>7200?rawSystem.slice(0,4200)+"\n[Middle context compressed for data saving]\n"+rawSystem.slice(-3000):rawSystem;const rest=src.slice(1);const picked=[];let budget=state.settings.dataSaver!==false?4200:9000;const count=state.settings.dataSaver!==false?6:12;for(let i=rest.length-1;i>=0&&budget>0&&picked.length<count;i--){const m=rest[i];let content=String(m.content||"");content=content.slice(-Math.min(state.settings.dataSaver!==false?900:1800,budget));if(content){picked.unshift({role:m.role==="assistant"?"assistant":"user",content});budget-=content.length}}return [{role:"system",content:system},...picked]}
 async function callAI(messages,max_tokens=560){let s=state.settings||{};if(s.aiMode==="local"){if(nativeModelInstalled()&&!nativeModelReady())throw Error("The on-device model is still initializing.");if(nativeModelReady()){const compact=compactNativeMessages(messages);const requestId=String(++nativeRequestSequence);return await new Promise((resolve,reject)=>{nativeRequests.set(requestId,{resolve,reject});try{LocalAI.generate(JSON.stringify({request_id:requestId,messages:compact,max_tokens:Math.min(max_tokens,640)}))}catch(error){nativeRequests.delete(requestId);reject(error)}})}throw Error("Choose Online AI or install and initialize the local model.");}if(!s.apiKey||!s.model)throw Error("Set up Online AI in Settings: add a Gemini API key and save the connection.");const url=(s.apiBase||"https://api.openai.com/v1").replace(/\/$/,"")+"/chat/completions";const compact=s.dataSaver!==false?compactCloudMessages(messages):messages;const outputLimit=s.dataSaver!==false?Math.min(max_tokens,420):Math.min(max_tokens,560);const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.apiKey},body:JSON.stringify({model:s.model,messages:compact,max_tokens:outputLimit,temperature:0.85,stream:false})});const raw=await r.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!r.ok){const err=data.error||data;const detail=err.message||err.status||err.code||raw||"The server returned no error details.";const code=err.code||err.status||"";const param=err.param||"";throw Error(`Online AI error ${r.status}${code?` (${code})`:""}${param?` · ${param}`:""}: ${String(detail).slice(0,1000)}`)}return data.choices?.[0]?.message?.content||""}
 function showConnectionReport(rows){const box=$("#connectionReport");if(!box)return;const passed=rows.filter(x=>x.status==="pass").length,failed=rows.filter(x=>x.status==="fail").length,skipped=rows.filter(x=>x.status==="skip").length;box.innerHTML='<div class="test-summary '+(failed?'test-fail':skipped?'test-warn':'test-pass')+'"><b>'+(failed?'Problems found':skipped?'Checks incomplete':'All checks passed')+'</b><span>'+passed+' passed · '+failed+' failed · '+skipped+' skipped</span></div>'+rows.map(x=>'<div class="test-row"><b class="test-'+x.status+'">'+(x.status==="pass"?"✓":x.status==="fail"?"✕":"–")+'</b><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");}
-async function runConnectionDiagnostics(){const button=$("#testConnection");if(button)button.disabled=true;const rows=[];const add=(name,status,detail)=>rows.push({name,status,detail});try{
-const uiOk=!!($("#testConnection")&&$("#connectionReport")&&$("#apiBase")&&$("#apiKey")&&$("#model")&&$("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#userInput"));add("App interface",uiOk?"pass":"fail",uiOk?"Connection controls, chat form, send button, message area, and report are present.":"One or more required chat or connection controls are missing.");
-try{const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const ok=localStorage.getItem(key)==="ok";localStorage.removeItem(key);add("Local storage",ok?"pass":"fail",ok?"Device storage can be read and written.":"Storage read-back failed.");}catch(e){add("Local storage","fail",e.message||"Browser storage is unavailable.");}
-const backupFns=typeof exportBackup==="function"&&typeof save==="function";add("Backup functions",backupFns?"pass":"fail","Backup export and local save "+(backupFns?"are available.":"are missing."));try{const probe=JSON.parse(JSON.stringify({messages:state.messages,memories:state.memories,characters:state.characters,branches:state.branches||[],bookmarks:state.bookmarks||[],settings:state.settings}));const valid=Array.isArray(probe.messages)&&Array.isArray(probe.memories)&&Array.isArray(probe.characters)&&Array.isArray(probe.branches)&&Array.isArray(probe.bookmarks);add("Backup data integrity",valid?"pass":"fail",valid?"Chats, memories, characters, branches, bookmarks, and settings serialize correctly.":"One or more backup collections are invalid.");}catch(e){add("Backup data integrity","fail",e.message||String(e));}
-const sample=formatMessageContent('**Action.** "Dialogue." plain narration.',true);const formattingOk=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="narration"');add("Message formatting",formattingOk?"pass":"fail","Checks double-asterisk narration, quoted dialogue, and unmarked narration styling.");
-const s=state.settings||{},base=(s.apiBase||"").trim(),model=(s.model||"").trim(),key=s.apiKey||"";
-if(s.aiMode==="local"){const installed=!!(window.LocalAI&&typeof LocalAI.generate==="function"&&nativeModelInstalled());add("Local model bridge",installed?"pass":"fail",installed?"Android model bridge and imported model are detected.":"Local model bridge or imported model is unavailable.");if(installed&&!nativeModelReady())add("Local model initialization","fail","The model file is present, but the LiteRT engine has not finished initializing.");else if(installed){add("Local model initialization","pass","The on-device model is initialized.");try{const reply=await callAI([{role:"user",content:"Reply with exactly: Diagnostic OK."}],30);add("Local model response",reply?"pass":"fail",reply?"The model returned a response.":"The model returned an empty response.");}catch(e){add("Local model response","fail",e.message||String(e));}}}
-else{add("API base URL",/^https:\/\//i.test(base)?"pass":"fail",base?"HTTPS endpoint configured: "+base:"API base URL is empty or not HTTPS.");add("API key",key?"pass":"fail",key?"A key is saved locally (value hidden).":"No API key is saved. Add it in Settings.");add("Model name",model?"pass":"fail",model?"Model configured: "+model:"Model name is empty.");if(key&&model&&/^https:\/\//i.test(base)){try{const reply=await callAI([{role:"user",content:"Reply with exactly: Diagnostic OK."}],30);add("Provider authentication + model request",reply?"pass":"fail",reply?"Provider accepted the key and model and returned a response.":"Provider returned an empty response.");}catch(e){add("Provider authentication + model request","fail",e.message||String(e));}}else add("Live provider request","skip","Not sent because the HTTPS URL, API key, or model name is missing.");}
-}catch(e){add("Diagnostics execution","fail",e.message||String(e));}finally{showConnectionReport(rows);const failed=rows.some(x=>x.status==="fail"),skipped=rows.some(x=>x.status==="skip");if($("#status"))$("#status").textContent=failed?"Connection test found a problem":skipped?"Connection setup incomplete":(state.settings.aiMode==="local"?"Local AI ready · Offline":"Online AI ready");if(button)button.disabled=false;}}
+async function runConnectionDiagnostics(){const button=function showDiagnosticReport(results,heading){
+ const box=$("#diagnosticReport");if(!box)return;
+ const failed=results.filter(x=>x.status==="fail").length;
+ const warnings=results.filter(x=>x.status==="warn").length;
+ const passed=results.filter(x=>x.status==="pass").length;
+ box.classList.remove("hidden");
+ box.innerHTML='<div class="diag-summary '+(failed?'bad':warnings?'warn':'good')+'"><b>'+escapeHTML(heading)+'</b><span>'+passed+' passed · '+warnings+' warnings · '+failed+' failed</span></div>'+
+ results.map(x=>'<div class="diag-row"><span class="diag-state '+x.status+'">'+(x.status==="pass"?"PASS":x.status==="warn"?"CHECK":"FAIL")+'</span><div><b>'+escapeHTML(x.name)+'</b><small>'+escapeHTML(x.detail)+'</small></div></div>').join("");
+}
+async function runConnectionDiagnostics(){
+ const button=$("#testConnection");if(button)button.disabled=true;
+ const results=[];const add=(name,status,detail)=>results.push({name,status,detail:String(detail||"")});
+ const started=Date.now();
+ try{
+  const uiOK=!!($("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#settings"));
+  add("App interface",uiOK?"pass":"fail",uiOK?"Chat, settings and message controls are present.":"One or more required app controls are missing.");
+  const sample=formatMessageContent('**Narration** "Dialogue" \'Thought\' (Note) [Scene]');
+  const formatOK=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="thought"')&&sample.includes('class="sidenote"')&&sample.includes('class="scene-note"');
+  add("Message formatting",formatOK?"pass":"fail",formatOK?"Double-asterisk narration, quoted dialogue, thoughts, side notes and scene notes render distinctly.":"The message formatter failed its internal check.");
+  try{const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const value=localStorage.getItem(key);localStorage.removeItem(key);add("Local storage",value==="ok"?"pass":"fail",value==="ok"?"Local storage can read and write data.":"Storage returned an unexpected value.");}catch(e){add("Local storage","fail",e.message||"Storage is blocked or full.");}
+  const dataOK=!!(state&&Array.isArray(state.messages)&&Array.isArray(state.memories)&&Array.isArray(state.characters)&&state.settings);
+  add("Story data",dataOK?"pass":"fail",dataOK?"Chats, memories, characters and settings are loaded.":"One or more saved-data collections are missing or invalid.");
+  const backupOK=typeof exportBackup==="function"&&!!$("#importFile");
+  add("Backup tools",backupOK?"pass":"fail",backupOK?"Backup export and import controls are available.":"A backup function or import control is missing.");
+  const mode=$("#aiMode")?.value||state.settings.aiMode||"cloud";
+  if(mode==="local"){
+   let installed=false;try{installed=!!(window.LocalAI&&LocalAI.hasModel())}catch(e){}
+   add("Local model file",installed?"pass":"fail",installed?"Android reports a complete local model file.":"No complete local model file is available.");
+   if(installed){
+    const previous=state.settings.aiMode;state.settings.aiMode="local";
+    try{const answer=await callAI([{role:"user",content:"Reply with exactly: Connection successful."}],30);add("Local model inference",answer.trim()?"pass":"fail",answer.trim()?"The local model generated a response.":"The local model returned an empty response.");}
+    catch(e){add("Local model inference","fail",e.message||"Local inference failed.");}
+    finally{state.settings.aiMode=previous;}
+   }else add("Local model inference","warn","Skipped because the model file is not installed.");
+  }else{
+   const base=($("#apiBase")?.value||"").trim().replace(/\/$/,"");
+   const key=($("#apiKey")?.value||"").trim();
+   const model=($("#model")?.value||"").trim();
+   let endpoint=null;
+   try{endpoint=new URL(base+"/chat/completions");if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost")throw Error("Use an HTTPS API base URL.");add("API address","pass",endpoint.origin+endpoint.pathname);}
+   catch(e){add("API address","fail",e.message||"Enter a valid API base URL.");}
+   add("API key",key?"pass":"fail",key?"An API key is present. Its value is never displayed.":"API key is missing.");
+   add("Model name",model?"pass":"fail",model?"Model name is set: "+model:"Model name is missing.");
+   if(endpoint&&key&&model){
+    try{
+     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
+     let response,raw,data={};
+     try{response=await fetch(endpoint.toString(),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:model,messages:[{role:"user",content:"Reply with exactly: Connection successful."}],max_tokens:30,temperature:0,stream:false}),signal:controller.signal});raw=await response.text();}
+     finally{clearTimeout(timeout);}
+     try{data=raw?JSON.parse(raw):{}}catch(e){}
+     if(!response.ok){const err=data.error||data;const detail=err.message||err.status||err.code||raw||"Provider returned an empty error response.";add("Provider API","fail","HTTP "+response.status+(err.code?" · "+err.code:"")+(err.param?" · "+err.param:"")+" — "+String(detail).slice(0,700));}
+     else{
+      const answer=data.choices?.[0]?.message?.content;
+      if(typeof answer==="string"&&answer.trim())add("Provider API","pass","HTTP "+response.status+" · Model accepted the request and returned a response.");
+      else add("Provider API","fail","HTTP "+response.status+" but no choices[0].message.content was returned. This endpoint may not support OpenAI chat-completions format.");
+     }
+    }catch(e){add("Provider API","fail",e.name==="AbortError"?"No response within 25 seconds.":(e.message||"Network request failed. Check internet, API permissions, endpoint and WebView network restrictions."));}
+   }else add("Provider API","warn","Skipped until the API address, key and model name are valid.");
+  }
+ }catch(e){add("Diagnostic runner","fail",e.message||"Unexpected diagnostic error.");}
+ const failed=results.some(x=>x.status==="fail"),warnings=results.some(x=>x.status==="warn");
+ const elapsed=((Date.now()-started)/1000).toFixed(1);
+ showDiagnosticReport(results,(failed?"Problems found":warnings?"Not fully verified":"All checks passed")+" · "+elapsed+"s");
+ if(button)button.disabled=false;
+}
 $("#testConnection").onclick=runConnectionDiagnostics;
 async function suggestMemories(userText,reply,sourceMessageId){if(state.settings.autoMemory===false)return;try{let prompt=`Review this latest roleplay exchange and suggest ONLY durable new facts worth remembering: established events, relationship changes, new secrets/knowledge, timeline changes, or canon explicitly confirmed by the user. Capture important new canon: who learned what, who was present, promises, injuries, unresolved clues, mission outcomes, changed loyalties, relationship shifts, and consequences. Do not suggest guesses, temporary details, or facts already present in existing memory. Do not invent facts. Return valid JSON only: {"items":[{"category":"Timeline|Relationships|Secrets|Mysteries|Character development|Canon","text":"one concise memory"}]}. If nothing important, return {"items":[]}.\nExisting memory:\n${state.memories.map(m=>m.text).join("\n")}\nUser: ${userText}\nAssistant: ${reply}`;let out=await callAI([{role:"system",content:"You are a precise story continuity archivist. Extract only explicit durable facts. Preserve uncertainty and who knows each secret. Return valid JSON only, no markdown."},{role:"user",content:prompt}],500);if(sourceMessageId&&!state.messages.some(m=>m.id===sourceMessageId))return;let j=JSON.parse(out.replace(/```json|```/g,"").trim());const candidates=(j.items||[]).filter(x=>x.text&&x.category).map(x=>({cat:x.category,text:String(x.text).trim()}));const known=new Set([...state.memories,...(state.pending||[])].map(m=>String(m.text||"").trim().toLowerCase()));const fresh=candidates.filter(x=>x.text&&!known.has(x.text.toLowerCase()));state.pending=[...(state.pending||[]),...fresh.map(x=>({...x,sourceMessageId:sourceMessageId||null}))].slice(0,10);save();renderPending()}catch(e){console.warn("Memory suggestion failed",e)}}
 function renderPending(){let b=$("#pendingBox");if(!state.pending.length){b.classList.add("hidden");return}b.classList.remove("hidden");b.innerHTML='<b>Suggested memories — review before saving</b>'+state.pending.map((m,i)=>`<div class="pendingitem"><div class="meta">${escapeHTML(m.cat)}</div><div>${escapeHTML(m.text)}</div><div class="actions"><button class="primary" onclick="approvePending(${i})">Save</button><button class="secondary" onclick="editPending(${i})">Edit</button><button class="danger" onclick="rejectPending(${i})">Reject</button></div></div>`).join("")}
@@ -155,7 +228,20 @@ if($("#exportSettingsBtn"))$("#exportSettingsBtn").onclick=exportBackup;
 window.onNativeBackupSaved=function(ok,message){if(ok)toast(message||"Backup saved successfully.");else alert(message||"Backup could not be saved.")};
 
 $("#importBtn").onclick=()=>$("#importFile").click();
-$("#importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.characters||!j.memories||!Array.isArray(j.messages))throw Error("This file is not a valid Justice League backup.");const currentKey=state.settings?.apiKey||"";state={...state,...j,settings:{...DEFAULT_SETTINGS,...(j.settings||{}),apiKey:currentKey}};save();renderMessages();renderMemories();renderCharacters();settingsLoad();toast("Backup imported.")}catch(err){alert(err.message)}e.target.value=""};
+$("#importFile").onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;
+ try{
+  let j=JSON.parse(await f.text());
+  if(!j.characters||!j.memories||!Array.isArray(j.messages))throw Error("This file is not a valid Justice League backup.");
+  const currentKey=state.settings?.apiKey||"";
+  const safetyBranch={label:"Automatic snapshot before backup import",createdAt:new Date().toISOString(),messages:structuredClone(state.messages||[])};
+  state={...state,...j,characters:Array.isArray(j.characters)?j.characters:structuredClone(starterCharacters),memories:Array.isArray(j.memories)?j.memories:structuredClone(starterMemories),messages:Array.isArray(j.messages)?j.messages:[],pending:Array.isArray(j.pending)?j.pending:[],bookmarks:Array.isArray(j.bookmarks)?j.bookmarks:[],branches:[safetyBranch,...(Array.isArray(j.branches)?j.branches:[])],settings:{...DEFAULT_SETTINGS,...(j.settings||{}),apiKey:currentKey||j.settings?.apiKey||""}};
+  state.messages=state.messages.map((m,i)=>({...m,id:m.id||("import-"+i+"-"+String(m.content||"").length)}));
+  save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
+  toast("Backup imported. Previous chat preserved as an alternate branch.");
+ }catch(err){alert(err.message)}
+ e.target.value="";
+};
 $("#resetBtn").onclick=()=>{if(confirm("This permanently erases chats, memories, characters, and settings from this browser. Export a backup first. Continue?")){localStorage.removeItem(KEY);state=load();save();renderMessages();renderMemories();renderCharacters();settingsLoad();toast("App data erased.")}};
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
