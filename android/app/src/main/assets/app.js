@@ -185,6 +185,11 @@ async function requestCloudAI(messages,max_tokens=560,settings=state.settings||{
    if(last&&last.role===item.role)last.parts.push(...item.parts);else contents.push(item);
   }
   if(!contents.length)throw Error("No user or assistant messages were available to send to Gemini.");
+  // Gemini generateContent requires the final conversational turn to be from the user.
+  // History can end on a model turn after edits, imports, or unusual turn boundaries.
+  // Normalize that edge case without discarding any saved messages.
+  if(contents[0]?.role==="model")contents.unshift({role:"user",parts:[{text:"Continue from the conversation context below."}]});
+  if(contents[contents.length-1]?.role==="model")contents.push({role:"user",parts:[{text:"Continue the conversation naturally from the context above, following the latest user request."}]});
   url=apiRoot+"/models/"+encodeURIComponent(settings.model)+":generateContent";
   headers["x-goog-api-key"]=settings.apiKey;
   body={contents,generationConfig:{maxOutputTokens:outputLimit,temperature:0.85}};
@@ -372,4 +377,4 @@ $("#resetBtn").onclick=()=>{if(confirm("This permanently erases chats, memories,
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 save();renderMessages();renderMemories();renderCharacters();settingsLoad();renderPending();renderBranches();renderBookmarks();
 
-// Build 28 final validation sync marker.
+// Build 32 final validation sync marker.
