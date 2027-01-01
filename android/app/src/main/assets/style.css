@@ -132,3 +132,12 @@ html,body{font-family:Roboto,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans
 .msgcontent .dialogue{color:#f7f8fc!important;font-style:normal;font-weight:600}
 .msgcontent .narration,.msgcontent .dialogue{display:inline}
 @media(max-width:600px){.top{padding-left:14px;padding-right:14px}.tabs{padding-left:8px;padding-right:8px}.tab{padding:10px 11px;font-size:12px}}
+
+/* Build 28: readable, explicit diagnostics report */
+.connection-report{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);display:grid;gap:9px}
+.test-summary{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 10px;border-radius:9px;background:var(--panel)}
+.test-summary span,.test-row small{color:var(--muted);font-size:12px}
+.test-pass{color:#79d6a5}.test-fail{color:#ff8794}.test-warn{color:#e8c47d}
+.test-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.test-row>div{display:grid;gap:2px;min-width:0}.test-row small{overflow-wrap:anywhere;line-height:1.45}
+.msgcontent .side-note{color:#b4a6d8;font-style:italic}.msgcontent .thought{color:#b8c3d8;font-style:italic}
