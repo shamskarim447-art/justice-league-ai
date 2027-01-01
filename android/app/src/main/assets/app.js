@@ -40,7 +40,7 @@ $$(".tab").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function featureOn(name){return state.settings[name]!==false}
 function formatMessageContent(value){
  const source=String(value??"");
- const pattern=/(\*\*[\s\S]+?\*\*|"[^"\n]*"|'[^'\n]*'|\([^\)\n]*\)|\[[^\]\n]*\])/g;
+ const pattern=/(\*\*[\s\S]+?\*\*|"[^"\n]*"|(?<![A-Za-z0-9])'[^'\n]*'(?![A-Za-z0-9])|\([^\)\n]*\)|\[[^\]\n]*\])/g;
  let html="",last=0,match;
  const narration=text=>'<span class="narration strong">'+escapeHTML(text)+'</span>';
  while((match=pattern.exec(source))){
@@ -164,8 +164,8 @@ async function runConnectionDiagnostics(){
  try{
   const uiOK=!!($("#chatForm")&&$("#sendBtn")&&$("#messages")&&$("#settings")&&typeof $("#chatForm").onsubmit==="function");
   add("App interface",uiOK?"pass":"fail",uiOK?"Chat, settings and message controls are present.":"Required chat or settings controls are missing.");
-  const sample=formatMessageContent('**Narration** "Dialogue" \'Thought\' (Note) [Scene]');
-  const formatOK=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="thought"')&&sample.includes('class="sidenote"')&&sample.includes('class="scene-note"');
+  const sample=formatMessageContent('It\'s Eleanor\'s file. **Narration** "Dialogue" \'Thought\' (Note) [Scene]');
+  const formatOK=sample.includes('class="narration strong"')&&sample.includes('class="dialogue"')&&sample.includes('class="thought"')&&sample.includes('class="sidenote"')&&sample.includes('class="scene-note"')&&!sample.includes('<span class="thought">It');
   add("Message formatting",formatOK?"pass":"fail",formatOK?"Double-asterisk narration, dialogue, thoughts, side notes and scene notes render distinctly.":"The formatter did not pass its internal style test.");
   try{
    const key="jl_diag_"+Date.now();localStorage.setItem(key,"ok");const value=localStorage.getItem(key);localStorage.removeItem(key);
