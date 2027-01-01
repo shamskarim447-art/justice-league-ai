@@ -105,7 +105,7 @@ window.onNativeAIImportResult=(ok,value)=>{const el=$("#localModelStatus");if(el
 function nativeModelInstalled(){try{return !!(window.LocalAI&&LocalAI.hasModel())}catch(e){return false}}
 function nativeModelReady(){return nativeEngineReady}
 function refreshLocalModel(){const el=$("#localModelStatus");if(el)el.textContent=nativeEngineReady?"Local AI ready · Offline":nativeModelInstalled()?"Model installed · Initializing engine…":"Model not installed yet";if(state.settings?.aiMode==="local"&&nativeModelInstalled()&&!nativeEngineReady&&window.LocalAI?.initialize)LocalAI.initialize()}
-$("#openModelPage").onclick=()=>{try{LocalAI.openModelPage()}catch(e){alert("Open Hugging Face and find litert-community/Gemma3-1B-IT.")}};
+$("#openModelPage").onclick=()=>{try{LocalAI.openModelPage()}catch(e){alert("Open Hugging Face and find litert-community/gemma-4-E2B-it-litert-lm.")}};
 $("#chooseModel").onclick=()=>{try{LocalAI.chooseModel()}catch(e){alert("Model import is available in the Android app.")}};
 function compactNativeMessages(messages){
  const src=Array.isArray(messages)?messages:[];if(!src.length)return src;
