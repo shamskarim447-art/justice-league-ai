@@ -141,3 +141,7 @@ html,body{font-family:Roboto,"Noto Sans",system-ui,-apple-system,"Segoe UI",sans
 .test-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}
 .test-row>div{display:grid;gap:2px;min-width:0}.test-row small{overflow-wrap:anywhere;line-height:1.45}
 .msgcontent .side-note{color:#b4a6d8;font-style:italic}.msgcontent .thought{color:#b8c3d8;font-style:italic}
+
+
+/* Build 28 diagnostics and semantic roleplay styling */
+.msgcontent .thought{color:#b8a9d9;font-style:italic}.msgcontent .sidenote{color:#9aa8bd;font-style:italic}.msgcontent .scene-note{color:#b6c0d2;font-style:italic}.diagnostic-report{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-size:12px}.diag-summary{display:flex;flex-direction:column;gap:4px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--line)}.diag-summary b{font-size:14px}.diag-summary span,.diag-row small{color:var(--muted)}.diag-summary.bad b{color:#ff9a9a}.diag-summary.warn b{color:#e6c58c}.diag-summary.good b{color:#9bd9b0}.diag-row{display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid #ffffff0c}.diag-row:last-child{border-bottom:0}.diag-state{font-size:10px;font-weight:800;min-width:42px}.diag-state.pass{color:#9bd9b0}.diag-state.warn{color:#e6c58c}.diag-state.fail{color:#ff9a9a}.diag-row div{min-width:0}.diag-row b,.diag-row small{display:block;overflow-wrap:anywhere}.diag-row small{line-height:1.45;margin-top:3px}.diagnostic-report.hidden{display:none}
